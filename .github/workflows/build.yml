@@ -9,18 +9,22 @@ permissions:
 jobs:
   build:
     name: Build unsigned IPA
+    # This image provides Xcode 27, matching the project's current build path.
     runs-on: xcode-27
     timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+
     defaults:
       run:
         working-directory: upstream
+
     steps:
       - name: Checkout translation build kit
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+
       - name: Checkout original application
         uses: actions/checkout@v7.0.1
         with:
@@ -28,49 +32,94 @@ jobs:
           ref: 2837e48d964db0ddc4d736165d73b6a57b22bb36
           path: upstream
           persist-credentials: false
+
       - name: Apply three-language source changes
         working-directory: .
         run: |
           set -euo pipefail
+          python3 - <<'PY'
+          import base64
+          import hashlib
+          from pathlib import Path
+          payload = base64.b64decode(Path("source-bundle.b64").read_text().strip(), validate=True)
+          if hashlib.sha256(payload).hexdigest() != "56e2cb6b2c10eced69b0be7caf7904a08860f9010b11905977e2991abe89ab5d":
+              raise SystemExit("Source bundle checksum mismatch")
+          Path("GoldenNugget-trilingual-build-kit.zip").write_bytes(payload)
+          PY
           unzip -q GoldenNugget-trilingual-build-kit.zip -d build-kit
           cp -R build-kit/overlay/. upstream/
+
       - name: Check toolchain
         run: bash scripts/check-xcode-toolchain.sh
+
       - name: Check three-language translations
         run: python3 scripts/check-translations.py
+
       - name: Install XcodeGen
+        # Pinned to the version project.yml is written against (2.46 — see the
+        # "quirks this file works around" note there), not brew's latest, so the
+        # generated project cannot change under a runner image bump.  The release
+        # zip is a universal binary *plus* its SettingPresets, and XcodeGen finds
+        # those relative to the executable, so the unpacked directory goes on
+        # PATH rather than a copied single file.
+        env:
+          XCODEGEN_VERSION: 2.46.0
         run: |
           set -euo pipefail
           DEST="$RUNNER_TEMP/xcodegen"
+          rm -rf "$DEST"
           mkdir -p "$DEST"
-          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip"
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$DEST"
           echo "$DEST/xcodegen/bin" >> "$GITHUB_PATH"
+
       - name: Generate the Xcode project
+        # GoldenNuggetMobile.xcodeproj is a build product of project.yml and is
+        # gitignored, so CI regenerates it before xcodebuild can read it.  The
+        # manifest's postGenCommand runs scripts/sync-pbxproj-sources.py, which
+        # reconciles the Sources phase to what SwiftPM resolves — the same
+        # two-step generation a local run does, so the host and CI agree.
         run: |
           xcodegen --version
           xcodegen generate
+
+      # The only supported build path.  It drives GoldenNuggetMobile.xcodeproj
+      # through xcodebuild and packages build/GoldenNuggetMobile.ipa; the same
+      # script is what the local workflow runs, so CI and the host cannot
+      # drift apart.
       - name: Build IPA
         run: zsh scripts/build-ipa.sh Release
+
+      # The build above emitted `.stringsdata`; this compares them with the
+      # committed String Catalog.  A Text("…") that was added without being
+      # extracted, or a key whose text changed, fails here rather than shipping
+      # as untranslatable English.
       - name: Check localization catalog
         run: python3 scripts/sync-localizations.py --check
+
       - name: Check three-language IPA
         run: |
           python3 - <<'PY'
           import plistlib
           import zipfile
+
           prefix = "Payload/GoldenNuggetMobile.app/"
           with zipfile.ZipFile("build/GoldenNuggetMobile.ipa") as archive:
               bad_entry = archive.testzip()
               if bad_entry:
                   raise SystemExit(f"Invalid IPA entry: {bad_entry}")
-              required = ["Info.plist", "GoldenNuggetMobile", "Frameworks/EMProxy.framework/EMProxy"]
+
+              required = ["Info.plist", "GoldenNuggetMobile",
+                          "Frameworks/EMProxy.framework/EMProxy"]
               for language in ("en", "zh-Hans", "zh-Hant"):
-                  required.extend(f"{language}.lproj/{table}.strings" for table in ("Localizable", "InfoPlist"))
+                  required.extend(f"{language}.lproj/{table}.strings"
+                                  for table in ("Localizable", "InfoPlist"))
               for relative_path in required:
                   entry = archive.getinfo(prefix + relative_path)
                   if entry.file_size == 0:
                       raise SystemExit(f"Empty IPA entry: {entry.filename}")
+
               info = plistlib.loads(archive.read(prefix + "Info.plist"))
               if info.get("CFBundleExecutable") != "GoldenNuggetMobile":
                   raise SystemExit("Unexpected app executable in Info.plist")
@@ -79,6 +128,7 @@ jobs:
                   raise SystemExit("App binary is missing executable permissions")
           print("Verified device app, embedded framework, and three language bundles.")
           PY
+
       - name: Upload artifact
         uses: actions/upload-artifact@v7.0.1
         with:
@@ -87,3 +137,5 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+# Manual rebuild trigger
