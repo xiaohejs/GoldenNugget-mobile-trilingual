@@ -1,0 +1,89 @@
+name: Build three-language unsigned IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build unsigned IPA
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    defaults:
+      run:
+        working-directory: upstream
+    steps:
+      - name: Checkout translation build kit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Checkout original application
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: GoldensHQ/GoldenNugget-mobile
+          ref: 2837e48d964db0ddc4d736165d73b6a57b22bb36
+          path: upstream
+          persist-credentials: false
+      - name: Apply three-language source changes
+        working-directory: .
+        run: |
+          set -euo pipefail
+          unzip -q GoldenNugget-trilingual-build-kit.zip -d build-kit
+          cp -R build-kit/overlay/. upstream/
+      - name: Check toolchain
+        run: bash scripts/check-xcode-toolchain.sh
+      - name: Check three-language translations
+        run: python3 scripts/check-translations.py
+      - name: Install XcodeGen
+        run: |
+          set -euo pipefail
+          DEST="$RUNNER_TEMP/xcodegen"
+          mkdir -p "$DEST"
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$DEST"
+          echo "$DEST/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Generate the Xcode project
+        run: |
+          xcodegen --version
+          xcodegen generate
+      - name: Build IPA
+        run: zsh scripts/build-ipa.sh Release
+      - name: Check localization catalog
+        run: python3 scripts/sync-localizations.py --check
+      - name: Check three-language IPA
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          import zipfile
+          prefix = "Payload/GoldenNuggetMobile.app/"
+          with zipfile.ZipFile("build/GoldenNuggetMobile.ipa") as archive:
+              bad_entry = archive.testzip()
+              if bad_entry:
+                  raise SystemExit(f"Invalid IPA entry: {bad_entry}")
+              required = ["Info.plist", "GoldenNuggetMobile", "Frameworks/EMProxy.framework/EMProxy"]
+              for language in ("en", "zh-Hans", "zh-Hant"):
+                  required.extend(f"{language}.lproj/{table}.strings" for table in ("Localizable", "InfoPlist"))
+              for relative_path in required:
+                  entry = archive.getinfo(prefix + relative_path)
+                  if entry.file_size == 0:
+                      raise SystemExit(f"Empty IPA entry: {entry.filename}")
+              info = plistlib.loads(archive.read(prefix + "Info.plist"))
+              if info.get("CFBundleExecutable") != "GoldenNuggetMobile":
+                  raise SystemExit("Unexpected app executable in Info.plist")
+              executable = archive.getinfo(prefix + "GoldenNuggetMobile")
+              if not ((executable.external_attr >> 16) & 0o111):
+                  raise SystemExit("App binary is missing executable permissions")
+          print("Verified device app, embedded framework, and three language bundles.")
+          PY
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: GoldenNuggetMobile-trilingual-unsigned
+          path: upstream/build/GoldenNuggetMobile.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
