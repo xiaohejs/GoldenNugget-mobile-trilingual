@@ -1,0 +1,42 @@
+name: Build Carrier Studio unsigned IPA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and extract reviewed source
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, zipfile
+          from pathlib import Path
+          source = Path("carrier-studio-source.zip")
+          if hashlib.sha256(source.read_bytes()).hexdigest() != "5ce0f137eab4ab6b1708a54019dc8001b9839767c9f2728c4756ecd71098cacf":
+              raise SystemExit("Source archive checksum mismatch")
+          with zipfile.ZipFile(source) as archive:
+              archive.extractall("carrier-studio")
+          PY
+      - name: Install XcodeGen 2.46.0
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
+          mkdir -p "$RUNNER_TEMP/xcodegen"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+          echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Test typed archive fields and build unsigned IPA
+        run: bash carrier-studio/scripts/build-ios.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CarrierStudio-unsigned
+          path: |
+            carrier-studio/ios/build/CarrierStudio-unsigned.ipa
+            carrier-studio/ios/build/core-fixtures
+          if-no-files-found: error
+          retention-days: 14
