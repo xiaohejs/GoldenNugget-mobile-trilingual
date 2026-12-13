@@ -18,7 +18,7 @@ jobs:
           import hashlib, zipfile
           from pathlib import Path
           source = Path("carrier-studio-source.zip")
-          if hashlib.sha256(source.read_bytes()).hexdigest() != "5ce0f137eab4ab6b1708a54019dc8001b9839767c9f2728c4756ecd71098cacf":
+          if hashlib.sha256(source.read_bytes()).hexdigest() != "9941a2cdfac1667436f560cd9343fe59f1dfb8f91d1a12dbb4b06b8092f03d5c":
               raise SystemExit("Source archive checksum mismatch")
           with zipfile.ZipFile(source) as archive:
               archive.extractall("carrier-studio")
