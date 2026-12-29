@@ -2333,6 +2333,19 @@ static BOOL RCDuoInvokeFloat(
         label);
 }
 
+static BOOL RCDuoInvokeDouble(
+    RCDuoPACSigner *signer, uint64_t targetThread,
+    uint64_t targetOriginalOptions, mach_port_t exceptionPort,
+    RCDuoExceptionMessage *pending, BOOL *pendingActive,
+    uint64_t objcMsgSend, uint64_t mallocFn, uint64_t setjmpFn,
+    uint64_t target, uint64_t selector, double value,
+    krw_log_block_t logger, NSError **error, NSString *label) {
+    return RCDuoInvokeStruct(signer, targetThread, targetOriginalOptions,
+        exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+        setjmpFn, target, selector, &value, sizeof(value), logger, error,
+        label);
+}
+
 static BOOL RCDuoRunOverlay(
     RCDuoPACSigner *signer, uint64_t targetThread,
     uint64_t targetOriginalOptions, mach_port_t exceptionPort,
@@ -2723,7 +2736,7 @@ static BOOL RCDuoRunOverlay(
     {
         uint64_t snowWindowLayer = 0, snowLayer = 0, snowCell = 0;
         uint64_t snowArray = 0, snowPath = 0, snowImage = 0, snowCGImage = 0;
-        uint64_t snowShape = 0, snowRender = 0, snowCellPath = 0;
+        uint64_t snowShape = 0, snowRender = 0;
         uint64_t cfRetainFn = (uint64_t)(uintptr_t)dlsym(RTLD_DEFAULT,
                                                          "CFRetain");
         if (cfRetainFn &&
@@ -2732,7 +2745,7 @@ static BOOL RCDuoRunOverlay(
             cfRetainFn = 0;
         }
         BOOL snowOK = NO;
-        if (host && offsetSnowText && offsetSnowCellConfig &&
+        if (host && offsetSnowText &&
             offsetSnowShape && offsetSnowRender &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend,
@@ -2783,20 +2796,72 @@ static BOOL RCDuoRunOverlay(
                 exceptionPort, pending, pendingActive, cfRetainFn, arguments,
                 1, NULL, 0, NULL, logger, error, @"snow-cgimage-retain") &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
-                exceptionPort, pending, pendingActive, objcMsgSend, stringClass,
-                "stringWithUTF8String:", 1, buffer + offsetSnowCellConfig, 0, 0,
-                0, &snowCellPath, logger, error) && snowCellPath &&
-            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend,
-                keyedUnarchiverClass, "unarchiveObjectWithFile:", 1,
-                snowCellPath, 0, 0, 0, &snowCell, logger, error) &&
-            snowCell &&
+                emitterCellClass, "emitterCell", 0, 0, 0, 0, 0, &snowCell,
+                logger, error) && snowCell &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend, snowCell,
                 "retain", 0, 0, 0, 0, 0, NULL, logger, error) &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend, snowCell,
                 "setContents:", 1, snowCGImage, 0, 0, 0, NULL, logger, error) &&
+            RCDuoInvokeFloat(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowCell, RCDuoSelector(signer, "setBirthRate:"),
+                8.0f, logger, error, @"snow-cell-birth") &&
+            RCDuoInvokeFloat(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowCell, RCDuoSelector(signer, "setLifetime:"),
+                9.0f, logger, error, @"snow-cell-lifetime") &&
+            RCDuoInvokeFloat(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowCell, RCDuoSelector(signer, "setLifetimeRange:"),
+                2.0f, logger, error, @"snow-cell-lifetime-range") &&
+            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowCell, RCDuoSelector(signer, "setVelocity:"),
+                60.0, logger, error, @"snow-cell-velocity") &&
+            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowCell, RCDuoSelector(signer, "setVelocityRange:"),
+                30.0, logger, error, @"snow-cell-velocity-range") &&
+            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowCell,
+                RCDuoSelector(signer, "setEmissionLongitude:"),
+                1.5707963267948966, logger, error, @"snow-cell-longitude") &&
+            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowCell, RCDuoSelector(signer, "setEmissionRange:"),
+                0.6, logger, error, @"snow-cell-range") &&
+            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowCell, RCDuoSelector(signer, "setYAcceleration:"),
+                20.0, logger, error, @"snow-cell-accel") &&
+            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowCell, RCDuoSelector(signer, "setScale:"), 0.35,
+                logger, error, @"snow-cell-scale") &&
+            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowCell, RCDuoSelector(signer, "setScaleRange:"),
+                0.12, logger, error, @"snow-cell-scale-range") &&
+            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowCell, RCDuoSelector(signer, "setSpin:"), 0.2,
+                logger, error, @"snow-cell-spin") &&
+            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowCell, RCDuoSelector(signer, "setSpinRange:"), 0.8,
+                logger, error, @"snow-cell-spin-range") &&
+            RCDuoInvokeFloat(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowCell, RCDuoSelector(signer, "setAlphaSpeed:"),
+                -0.08f, logger, error, @"snow-cell-alpha") &&
+            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowCell, RCDuoSelector(signer, "setContentsScale:"),
+                3.0, logger, error, @"snow-cell-contents-scale") &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend, arrayClass,
                 "arrayWithObject:", 1, snowCell, 0, 0, 0, &snowArray, logger,
@@ -2811,18 +2876,18 @@ static BOOL RCDuoRunOverlay(
             RCDuoInvokeCGRect(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
                 setjmpFn, snowLayer, RCDuoSelector(signer, "setFrame:"),
-                (CGRect){{0, 0}, {420, 960}}, logger, error,
+                (CGRect){{0, 0}, {420, 912}}, logger, error,
                 @"snow-layer-frame") &&
             RCDuoInvokeCGPoint(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
                 setjmpFn, snowLayer,
                 RCDuoSelector(signer, "setEmitterPosition:"),
-                (CGPoint){210, 480}, logger, error,
+                (CGPoint){210, 456}, logger, error,
                 @"snow-layer-position") &&
             RCDuoInvokeCGSize(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
                 setjmpFn, snowLayer, RCDuoSelector(signer, "setEmitterSize:"),
-                (CGSize){420, 960}, logger, error, @"snow-layer-size") &&
+                (CGSize){420, 912}, logger, error, @"snow-layer-size") &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend, window,
                 "layer", 0, 0, 0, 0, 0, &snowWindowLayer, logger, error) &&
