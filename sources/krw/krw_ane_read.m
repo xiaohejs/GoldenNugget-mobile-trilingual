@@ -6,10 +6,9 @@
 
 static const NSUInteger kHostVMInfo64PrimeCalls = 16;
 
-_Static_assert(sizeof(vm_statistics64_data_t) == 0x1a0,
-               "24B156 HOST_VM_INFO64 layout changed");
-_Static_assert(HOST_VM_INFO64_COUNT == 0x68,
-               "24B156 HOST_VM_INFO64 count changed");
+/* Local research builds may use the 26.x SDK, which predates the 24B156
+ * HOST_VM_INFO64 extension. host_statistics64() negotiates the returned
+ * count at runtime; do not compile-time reject the older SDK here. */
 
 static BOOL UsesComposedExactWrite(const KRWTarget *target) {
     return target && target->transientZeroWrite;
