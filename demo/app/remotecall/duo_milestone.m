@@ -1991,7 +1991,7 @@ static BOOL RCExecuteCooperativePACSignerWithJOPHashes(
 
 enum {
     RCDuoOverlaySpillBytes = 80,
-    RCDuoOverlayTableMax = 0x800,
+    RCDuoOverlayTableMax = 0x1000,
     RCDuoOverlayPhasePauseSeconds = 12,
 };
 
@@ -2716,6 +2716,7 @@ static BOOL RCDuoRunOverlay(
      * frames.  This avoids CAEmitterLayer/Cell and its target-side heap/MTE
      * lifetime problems while keeping the R overlay intact.
      */
+    uint64_t snowImageView = 0;
     {
         uint64_t snowArray = 0, snowView = 0, snowFirst = 0, snowImage = 0;
         uint64_t snowPath = 0, snowKeyDuration = 0, snowNumber = 0;
@@ -2794,13 +2795,10 @@ static BOOL RCDuoRunOverlay(
                         NULL, logger, error) &&
                     RCDuoRemoteMessage(signer, targetThread,
                         targetOriginalOptions, exceptionPort, pending,
-                        pendingActive, objcMsgSend, snowView, "startAnimating",
-                        0, 0, 0, 0, 0, NULL, logger, error) &&
-                    RCDuoRemoteMessage(signer, targetThread,
-                        targetOriginalOptions, exceptionPort, pending,
                         pendingActive, objcMsgSend, window,
                         "insertSubview:atIndex:", 2, snowView, 0, 0, 0, NULL,
                         logger, error)) {
+                    snowImageView = snowView;
                     snowOK = YES;
                 }
             }
@@ -2813,6 +2811,14 @@ static BOOL RCDuoRunOverlay(
     if (!RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
             exceptionPort, pending, pendingActive, objcMsgSend, window,
             "setHidden:", 1, 0, 0, 0, 0, NULL, logger, error)) return NO;
+    if (snowImageView) {
+        if (!RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                snowImageView, "startAnimating", 0, 0, 0, 0, 0, NULL, logger,
+                error)) {
+            RCLog(logger, @"RC DUO OVERLAY snow start=FAILED");
+        }
+    }
     /* Do not enter another nested SpringBoard run loop after unhiding the
      * window.  Restore the captured outer main-loop state immediately; that
      * loop performs the normal CoreAnimation commit without keeping the

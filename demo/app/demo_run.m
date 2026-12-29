@@ -35,7 +35,7 @@ static void DemoLog(NSString *line)
     }
 }
 
-#define kDemoSnowFrameCount 12
+#define kDemoSnowFrameCount 24
 static int gDemoSnowFrameCount = 0;
 static char gDemoSnowFramePaths[kDemoSnowFrameCount][512];
 
@@ -61,7 +61,7 @@ void DemoPrepareSnowAssets(void)
     shadow.shadowBlurRadius = 3.0;
     shadow.shadowOffset = CGSizeMake(0.0, 1.0);
     NSDictionary<NSAttributedStringKey, id> *baseAttributes = @{
-        NSForegroundColorAttributeName: [UIColor colorWithWhite:0.0 alpha:0.96],
+        NSForegroundColorAttributeName: [UIColor colorWithWhite:0.0 alpha:0.80],
         NSShadowAttributeName: shadow,
     };
     int written = 0;
@@ -81,12 +81,12 @@ void DemoPrepareSnowAssets(void)
         UIImage *image = [renderer imageWithActions:^(
             UIGraphicsImageRendererContext *context) {
             (void)context;
-            for (int particle = 0; particle < 18; ++particle) {
-                CGFloat x = 12.0 + (CGFloat)((particle * 67 + 23) % 380);
+            for (int particle = 0; particle < 40; ++particle) {
+                CGFloat x = 6.0 + (CGFloat)((particle * 53 + 17) % 300);
                 CGFloat baseY = (CGFloat)((particle * 211 + 37) % 912);
-                CGFloat speed = 24.0 + (CGFloat)((particle % 6) * 9);
+                CGFloat speed = 14.0 + (CGFloat)((particle % 6) * 4);
                 CGFloat y = fmod(baseY + (CGFloat)frame * speed, 912.0) - 18.0;
-                CGFloat size = 15.0 + (CGFloat)((particle % 4) * 3);
+                CGFloat size = 8.0 + (CGFloat)((particle % 5) * 2);
                 UIFont *font = [UIFont systemFontOfSize:size
                                                 weight:UIFontWeightBold];
                 NSMutableDictionary<NSAttributedStringKey, id> *attributes =
