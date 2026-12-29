@@ -2418,8 +2418,8 @@ static BOOL RCDuoRunOverlay(
 
     int snowFrameCount = DemoSnowFrameCount();
     if (snowFrameCount < 0) snowFrameCount = 0;
-    if (snowFrameCount > 16) snowFrameCount = 16;
-    size_t offsetSnowFrames[16] = {0};
+    if (snowFrameCount > 32) snowFrameCount = 32;
+    size_t offsetSnowFrames[32] = {0};
     for (int frame = 0; frame < snowFrameCount; ++frame) {
         offsetSnowFrames[frame] = length;
         const char *framePath = DemoSnowFramePath(frame);

@@ -35,7 +35,7 @@ static void DemoLog(NSString *line)
     }
 }
 
-#define kDemoSnowFrameCount 24
+#define kDemoSnowFrameCount 30
 static int gDemoSnowFrameCount = 0;
 static char gDemoSnowFramePaths[kDemoSnowFrameCount][512];
 
