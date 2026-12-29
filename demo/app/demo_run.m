@@ -69,16 +69,16 @@ void DemoPrepareSnowAssets(void)
     format.scale = 3.0;
     format.opaque = NO;
     UIGraphicsImageRenderer *renderer =
-        [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(180, 44)
+        [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(63, 15)
                                                format:format];
     UIImage *image = [renderer imageWithActions:^(
         UIGraphicsImageRendererContext *context) {
         (void)context;
         NSShadow *shadow = [[NSShadow alloc] init];
         shadow.shadowColor = [UIColor colorWithWhite:0.0 alpha:0.55];
-        shadow.shadowBlurRadius = 2.0;
-        shadow.shadowOffset = CGSizeMake(0.0, 1.0);
-        UIFont *font = [UIFont systemFontOfSize:24.0
+        shadow.shadowBlurRadius = 0.7;
+        shadow.shadowOffset = CGSizeMake(0.0, 0.35);
+        UIFont *font = [UIFont systemFontOfSize:8.4
                                         weight:UIFontWeightBold];
         NSDictionary<NSAttributedStringKey, id> *attributes = @{
             NSFontAttributeName: font,
@@ -88,8 +88,8 @@ void DemoPrepareSnowAssets(void)
         };
         NSString *text = @"@xiaohejs";
         CGSize size = [text sizeWithAttributes:attributes];
-        [text drawAtPoint:CGPointMake((180.0 - size.width) / 2.0,
-                                      (44.0 - size.height) / 2.0)
+        [text drawAtPoint:CGPointMake((63.0 - size.width) / 2.0,
+                                      (15.0 - size.height) / 2.0)
            withAttributes:attributes];
     }];
     NSData *png = image ? UIImagePNGRepresentation(image) : nil;
