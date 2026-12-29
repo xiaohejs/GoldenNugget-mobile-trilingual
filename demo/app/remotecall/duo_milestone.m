@@ -2736,6 +2736,9 @@ static BOOL RCDuoRunOverlay(
                 "init", 0, 0, 0, 0, 0, &snowLayer, logger, error) &&
             snowLayer &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowLayer,
+                "retain", 0, 0, 0, 0, 0, NULL, logger, error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend, stringClass,
                 "stringWithUTF8String:", 1, buffer + offsetSnowShape, 0, 0, 0,
                 &snowShape, logger, error) && snowShape &&
@@ -2764,6 +2767,9 @@ static BOOL RCDuoRunOverlay(
                 logger, error) && snowImage &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend, snowImage,
+                "retain", 0, 0, 0, 0, 0, NULL, logger, error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowImage,
                 "CGImage", 0, 0, 0, 0, 0, &snowCGImage, logger, error) &&
             snowCGImage &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
@@ -2777,11 +2783,17 @@ static BOOL RCDuoRunOverlay(
             snowCell &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend, snowCell,
+                "retain", 0, 0, 0, 0, 0, NULL, logger, error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowCell,
                 "setContents:", 1, snowCGImage, 0, 0, 0, NULL, logger, error) &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend, arrayClass,
                 "arrayWithObject:", 1, snowCell, 0, 0, 0, &snowArray, logger,
                 error) && snowArray &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowArray,
+                "retain", 0, 0, 0, 0, 0, NULL, logger, error) &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend, snowLayer,
                 "setEmitterCells:", 1, snowArray, 0, 0, 0, NULL, logger,
