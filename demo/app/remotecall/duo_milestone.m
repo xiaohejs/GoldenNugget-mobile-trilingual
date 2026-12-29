@@ -2346,6 +2346,23 @@ static BOOL RCDuoInvokeDouble(
         label);
 }
 
+static BOOL RCDuoSetDoubleFromString(
+    RCDuoPACSigner *signer, uint64_t targetThread,
+    uint64_t targetOriginalOptions, mach_port_t exceptionPort,
+    RCDuoExceptionMessage *pending, BOOL *pendingActive,
+    uint64_t objcMsgSend, uint64_t atofFn, uint64_t stringAddress,
+    uint64_t target, uint64_t selector,
+    krw_log_block_t logger, NSError **error, NSString *label) {
+    uint64_t arguments[8] = {0};
+    arguments[0] = stringAddress;
+    if (!RCDuoRemoteDispatch(signer, targetThread, targetOriginalOptions,
+            exceptionPort, pending, pendingActive, atofFn, arguments, 1,
+            NULL, 0, NULL, logger, error, label)) return NO;
+    return RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+        exceptionPort, pending, pendingActive, objcMsgSend, target, selector,
+        0, 0, 0, 0, 0, NULL, logger, error);
+}
+
 static BOOL RCDuoRunOverlay(
     RCDuoPACSigner *signer, uint64_t targetThread,
     uint64_t targetOriginalOptions, mach_port_t exceptionPort,
@@ -2435,6 +2452,11 @@ static BOOL RCDuoRunOverlay(
     RC_DUO_APPEND_TEXT(offsetSnowKeyPositionY, "position.y");
     RC_DUO_APPEND_TEXT(offsetSnowKeyRotation, "transform.rotation.z");
     RC_DUO_APPEND_TEXT(offsetSnowTwoPi, "6.283185307179586");
+    RC_DUO_APPEND_TEXT(offsetSnowDurationPos, "16");
+    RC_DUO_APPEND_TEXT(offsetSnowDurationRot, "32");
+    RC_DUO_APPEND_TEXT(offsetSnowRepeat, "1000000000");
+    RC_DUO_APPEND_TEXT(offsetSnowDelay, "0.75");
+    RC_DUO_APPEND_TEXT(offsetSnowScale, "3.0");
 
     size_t offsetSnowText = length;
     const char *snowText = DemoSnowTextPath();
@@ -2978,15 +3000,15 @@ static BOOL RCDuoRunOverlay(
                 exceptionPort, pending, pendingActive, objcMsgSend,
                 positionAnimation, "setToValue:", 1, toY, 0, 0, 0, NULL,
                 logger, error) &&
-            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
-                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
-                setjmpFn, positionAnimation,
-                RCDuoSelector(signer, "setDuration:"), 16.0, logger, error,
-                @"snow-pos-duration") &&
-            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
-                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
-                setjmpFn, positionAnimation,
-                RCDuoSelector(signer, "setRepeatDuration:"), 1000000000.0,
+            RCDuoSetDoubleFromString(signer, targetThread,
+                targetOriginalOptions, exceptionPort, pending, pendingActive,
+                objcMsgSend, atofFn, buffer + offsetSnowDurationPos,
+                positionAnimation, RCDuoSelector(signer, "setDuration:"),
+                logger, error, @"snow-pos-duration") &&
+            RCDuoSetDoubleFromString(signer, targetThread,
+                targetOriginalOptions, exceptionPort, pending, pendingActive,
+                objcMsgSend, atofFn, buffer + offsetSnowRepeat,
+                positionAnimation, RCDuoSelector(signer, "setRepeatDuration:"),
                 logger, error, @"snow-pos-repeat") &&
             timing &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
@@ -3012,15 +3034,15 @@ static BOOL RCDuoRunOverlay(
                 exceptionPort, pending, pendingActive, objcMsgSend,
                 rotationAnimation, "setToValue:", 1, toRot, 0, 0, 0, NULL,
                 logger, error) &&
-            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
-                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
-                setjmpFn, rotationAnimation,
-                RCDuoSelector(signer, "setDuration:"), 32.0, logger, error,
-                @"snow-rot-duration") &&
-            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
-                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
-                setjmpFn, rotationAnimation,
-                RCDuoSelector(signer, "setRepeatDuration:"), 1000000000.0,
+            RCDuoSetDoubleFromString(signer, targetThread,
+                targetOriginalOptions, exceptionPort, pending, pendingActive,
+                objcMsgSend, atofFn, buffer + offsetSnowDurationRot,
+                rotationAnimation, RCDuoSelector(signer, "setDuration:"),
+                logger, error, @"snow-rot-duration") &&
+            RCDuoSetDoubleFromString(signer, targetThread,
+                targetOriginalOptions, exceptionPort, pending, pendingActive,
+                objcMsgSend, atofFn, buffer + offsetSnowRepeat,
+                rotationAnimation, RCDuoSelector(signer, "setRepeatDuration:"),
                 logger, error, @"snow-rot-repeat") &&
             timing &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
@@ -3052,12 +3074,12 @@ static BOOL RCDuoRunOverlay(
                         pendingActive, objcMsgSend, snowReplicator,
                         "setInstanceCount:", 1, 16, 0, 0, 0, NULL, logger,
                         error) ||
-                    !RCDuoInvokeDouble(signer, targetThread,
+                    !RCDuoSetDoubleFromString(signer, targetThread,
                         targetOriginalOptions, exceptionPort, pending,
-                        pendingActive, objcMsgSend, mallocFn, setjmpFn,
-                        snowReplicator, RCDuoSelector(signer,
-                            "setInstanceDelay:"), 0.75, logger, error,
-                        @"snow-replicator-delay") ||
+                        pendingActive, objcMsgSend, atofFn,
+                        buffer + offsetSnowDelay, snowReplicator,
+                        RCDuoSelector(signer, "setInstanceDelay:"), logger,
+                        error, @"snow-replicator-delay") ||
                     !RCDuoRemoteMessage(signer, targetThread,
                         targetOriginalOptions, exceptionPort, pending,
                         pendingActive, objcMsgSend, layerClass, "layer", 0, 0,
@@ -3080,11 +3102,12 @@ static BOOL RCDuoRunOverlay(
                         snowParticle, RCDuoSelector(signer, "setPosition:"),
                         (CGPoint){40 + column * 100, 0}, logger, error,
                         @"snow-particle-position") ||
-                    !RCDuoInvokeDouble(signer, targetThread,
+                    !RCDuoSetDoubleFromString(signer, targetThread,
                         targetOriginalOptions, exceptionPort, pending,
-                        pendingActive, objcMsgSend, mallocFn, setjmpFn,
-                        snowParticle, RCDuoSelector(signer, "setContentsScale:"),
-                        3.0, logger, error, @"snow-particle-scale") ||
+                        pendingActive, objcMsgSend, atofFn,
+                        buffer + offsetSnowScale, snowParticle,
+                        RCDuoSelector(signer, "setContentsScale:"), logger,
+                        error, @"snow-particle-scale") ||
                     !RCDuoRemoteMessage(signer, targetThread,
                         targetOriginalOptions, exceptionPort, pending,
                         pendingActive, objcMsgSend, snowParticle,
