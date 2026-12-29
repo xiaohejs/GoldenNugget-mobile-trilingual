@@ -2391,9 +2391,12 @@ static BOOL RCDuoRunOverlay(
     uint64_t keyedUnarchiverClass = RCDuoClass(signer, "NSKeyedUnarchiver");
     uint64_t emitterLayerClass = RCDuoClass(signer, "CAEmitterLayer");
     uint64_t emitterCellClass = RCDuoClass(signer, "CAEmitterCell");
+    uint64_t layerClass = RCDuoClass(signer, "CALayer");
+    uint64_t replicatorLayerClass = RCDuoClass(signer, "CAReplicatorLayer");
     if (!appClass || !windowClass || !imageClass || !imageViewClass ||
         !stringClass || !numberClass || !animationClass || !arrayClass ||
-        !keyedUnarchiverClass || !emitterLayerClass || !emitterCellClass) {
+        !keyedUnarchiverClass || !emitterLayerClass || !emitterCellClass ||
+        !layerClass || !replicatorLayerClass) {
         if (error) *error = RCError(165, @"UIKit class resolution failed");
         return NO;
     }
@@ -2429,6 +2432,9 @@ static BOOL RCDuoRunOverlay(
     RC_DUO_APPEND_TEXT(offsetDurationX, "2.4");
     RC_DUO_APPEND_TEXT(offsetDurationY, "3.2");
     RC_DUO_APPEND_TEXT(offsetStar, "star.fill");
+    RC_DUO_APPEND_TEXT(offsetSnowKeyPositionY, "position.y");
+    RC_DUO_APPEND_TEXT(offsetSnowKeyRotation, "transform.rotation.z");
+    RC_DUO_APPEND_TEXT(offsetSnowTwoPi, "6.283185307179586");
 
     size_t offsetSnowText = length;
     const char *snowText = DemoSnowTextPath();
@@ -2733,7 +2739,7 @@ static BOOL RCDuoRunOverlay(
      * still land if a snow-only call fails.  The snow image and CAEmitterCell
      * dictionary are prepared by the host app before RemoteCall starts.
      */
-    {
+    if (0) {
         uint64_t snowWindowLayer = 0, snowLayer = 0, snowCell = 0;
         uint64_t snowArray = 0, snowPath = 0, snowImage = 0, snowCGImage = 0;
         uint64_t snowShape = 0, snowRender = 0;
@@ -2901,6 +2907,213 @@ static BOOL RCDuoRunOverlay(
         RCLog(logger,
             @"RC DUO OVERLAY snow window_layer=0x%016llx layer=0x%016llx cell=0x%016llx image=0x%016llx ok=%d",
             snowWindowLayer, snowLayer, snowCell, snowImage, snowOK ? 1 : 0);
+    }
+
+    {
+        uint64_t snowWindowLayer = 0, snowPath = 0, snowImage = 0;
+        uint64_t snowCGImage = 0;
+        uint64_t keyPosition = 0, keyRotation = 0;
+        uint64_t positionAnimation = 0, rotationAnimation = 0;
+        uint64_t fromY = 0, toY = 0, fromRot = 0, toRot = 0;
+        uint64_t snowReplicator = 0, snowParticle = 0;
+        uint64_t cfRetainFn = (uint64_t)(uintptr_t)dlsym(RTLD_DEFAULT,
+                                                         "CFRetain");
+        if (cfRetainFn &&
+            !RCDuoTranslateSharedCacheAddress(signer, cfRetainFn, YES,
+                &cfRetainFn, error, @"CFRetain")) {
+            cfRetainFn = 0;
+        }
+        BOOL snowOK = NO;
+        BOOL setupOK = window && offsetSnowText &&
+            offsetSnowKeyPositionY && offsetSnowKeyRotation &&
+            offsetSnowTwoPi;
+        if (setupOK &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, window,
+                "layer", 0, 0, 0, 0, 0, &snowWindowLayer, logger, error) &&
+            snowWindowLayer &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, stringClass,
+                "stringWithUTF8String:", 1, buffer + offsetSnowText, 0, 0, 0,
+                &snowPath, logger, error) && snowPath &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, imageClass,
+                "imageWithContentsOfFile:", 1, snowPath, 0, 0, 0, &snowImage,
+                logger, error) && snowImage &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowImage,
+                "retain", 0, 0, 0, 0, 0, NULL, logger, error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowImage,
+                "CGImage", 0, 0, 0, 0, 0, &snowCGImage, logger, error) &&
+            snowCGImage && cfRetainFn && (arguments[0] = snowCGImage, YES) &&
+            RCDuoRemoteDispatch(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, cfRetainFn, arguments,
+                1, NULL, 0, NULL, logger, error, @"snow-cgimage-retain") &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, stringClass,
+                "stringWithUTF8String:", 1, buffer + offsetSnowKeyPositionY,
+                0, 0, 0, &keyPosition, logger, error) && keyPosition &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, stringClass,
+                "stringWithUTF8String:", 1, buffer + offsetSnowKeyRotation, 0,
+                0, 0, &keyRotation, logger, error) && keyRotation &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                animationClass, "animationWithKeyPath:", 1, keyPosition, 0, 0,
+                0, &positionAnimation, logger, error) && positionAnimation &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, numberClass,
+                "numberWithInt:", 1, (uint64_t)(int64_t)-30, 0, 0, 0, &fromY,
+                logger, error) && fromY &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, numberClass,
+                "numberWithInt:", 1, (uint64_t)950, 0, 0, 0, &toY, logger,
+                error) && toY &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                positionAnimation, "setFromValue:", 1, fromY, 0, 0, 0, NULL,
+                logger, error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                positionAnimation, "setToValue:", 1, toY, 0, 0, 0, NULL,
+                logger, error) &&
+            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, positionAnimation,
+                RCDuoSelector(signer, "setDuration:"), 16.0, logger, error,
+                @"snow-pos-duration") &&
+            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, positionAnimation,
+                RCDuoSelector(signer, "setRepeatDuration:"), 1000000000.0,
+                logger, error, @"snow-pos-repeat") &&
+            timing &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                positionAnimation, "setTimingFunction:", 1, timing, 0, 0, 0,
+                NULL, logger, error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                animationClass, "animationWithKeyPath:", 1, keyRotation, 0, 0,
+                0, &rotationAnimation, logger, error) && rotationAnimation &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, numberClass,
+                "numberWithInt:", 1, 0, 0, 0, 0, &fromRot, logger, error) &&
+            fromRot &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, numberClass,
+                "numberWithInt:", 1, 6, 0, 0, 0, &toRot, logger, error) && toRot &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                rotationAnimation, "setFromValue:", 1, fromRot, 0, 0, 0, NULL,
+                logger, error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                rotationAnimation, "setToValue:", 1, toRot, 0, 0, 0, NULL,
+                logger, error) &&
+            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, rotationAnimation,
+                RCDuoSelector(signer, "setDuration:"), 32.0, logger, error,
+                @"snow-rot-duration") &&
+            RCDuoInvokeDouble(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, rotationAnimation,
+                RCDuoSelector(signer, "setRepeatDuration:"), 1000000000.0,
+                logger, error, @"snow-rot-repeat") &&
+            timing &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                rotationAnimation, "setTimingFunction:", 1, timing, 0, 0, 0,
+                NULL, logger, error)) {
+            setupOK = YES;
+            for (int column = 0; column < 4; ++column) {
+                snowReplicator = 0;
+                snowParticle = 0;
+                if (!RCDuoRemoteMessage(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, replicatorLayerClass,
+                        "alloc", 0, 0, 0, 0, 0, &snowReplicator, logger,
+                        error) || !snowReplicator ||
+                    !RCDuoRemoteMessage(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, snowReplicator, "init", 0,
+                        0, 0, 0, 0, &snowReplicator, logger, error) ||
+                    !snowReplicator ||
+                    !RCDuoInvokeCGRect(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, mallocFn, setjmpFn,
+                        snowReplicator, RCDuoSelector(signer, "setFrame:"),
+                        (CGRect){{0, 0}, {420, 912}}, logger, error,
+                        @"snow-replicator-frame") ||
+                    !RCDuoRemoteMessage(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, snowReplicator,
+                        "setInstanceCount:", 1, 16, 0, 0, 0, NULL, logger,
+                        error) ||
+                    !RCDuoInvokeDouble(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, mallocFn, setjmpFn,
+                        snowReplicator, RCDuoSelector(signer,
+                            "setInstanceDelay:"), 0.75, logger, error,
+                        @"snow-replicator-delay") ||
+                    !RCDuoRemoteMessage(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, layerClass, "layer", 0, 0,
+                        0, 0, 0, &snowParticle, logger, error) ||
+                    !snowParticle ||
+                    !RCDuoRemoteMessage(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, snowParticle,
+                        "setContents:", 1, snowCGImage, 0, 0, 0, NULL, logger,
+                        error) ||
+                    !RCDuoInvokeCGRect(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, mallocFn, setjmpFn,
+                        snowParticle, RCDuoSelector(signer, "setBounds:"),
+                        (CGRect){{0, 0}, {63, 15}}, logger, error,
+                        @"snow-particle-bounds") ||
+                    !RCDuoInvokeCGPoint(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, mallocFn, setjmpFn,
+                        snowParticle, RCDuoSelector(signer, "setPosition:"),
+                        (CGPoint){40 + column * 100, 0}, logger, error,
+                        @"snow-particle-position") ||
+                    !RCDuoInvokeDouble(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, mallocFn, setjmpFn,
+                        snowParticle, RCDuoSelector(signer, "setContentsScale:"),
+                        3.0, logger, error, @"snow-particle-scale") ||
+                    !RCDuoRemoteMessage(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, snowParticle,
+                        "addAnimation:forKey:", 2, positionAnimation,
+                        keyPosition, 0, 0, NULL, logger, error) ||
+                    !RCDuoRemoteMessage(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, snowParticle,
+                        "addAnimation:forKey:", 2, rotationAnimation,
+                        keyRotation, 0, 0, NULL, logger, error) ||
+                    !RCDuoRemoteMessage(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, snowReplicator,
+                        "addSublayer:", 1, snowParticle, 0, 0, 0, NULL, logger,
+                        error) ||
+                    !RCDuoRemoteMessage(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, snowWindowLayer,
+                        "insertSublayer:atIndex:", 2, snowReplicator, 0, 0, 0,
+                        NULL, logger, error)) {
+                    setupOK = NO;
+                    break;
+                }
+            }
+        }
+        snowOK = setupOK;
+        RCLog(logger,
+            @"RC DUO OVERLAY snow replicator=0x%016llx particle=0x%016llx image=0x%016llx columns=4 ok=%d",
+            snowReplicator, snowParticle, snowImage, snowOK ? 1 : 0);
     }
 
     if (!RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
