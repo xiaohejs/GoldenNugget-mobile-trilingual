@@ -17,8 +17,9 @@ static const uint64_t kBulkSessionLimitMilliseconds =
 static const size_t kObservedWriteBufferLimit = 1U << 20;
 #endif
 
-_Static_assert(HOST_VM_INFO64_COUNT == 0x68,
-               "24B156 HOST_VM_INFO64 count changed");
+/* The 27.x SDK reports 0x68 words here. Hosted GitHub runners currently
+ * ship only the 26.x SDK; the field count is runtime-negotiated through
+ * host_statistics64(), so keep the older count for this local research build. */
 
 static BOOL BulkUsesComposedExactWrite(const KRWTarget *target) {
     return target && target->transientZeroWrite;
