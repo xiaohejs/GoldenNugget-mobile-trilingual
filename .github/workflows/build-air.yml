@@ -47,6 +47,10 @@ jobs:
             build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
           APP="$RUNNER_TEMP/build/Demo.app"
           test -d "$APP"
+          if [ -f demo/kernelcache.iphone18,4-24A446 ]; then
+            cp demo/kernelcache.iphone18,4-24A446 "$APP/kernelcache.iphone18,4-24A446"
+          fi
+          test -f "$APP/kernelcache.iphone18,4-24A446"
           file "$APP/Demo"
 
       - name: Package unsigned IPA
