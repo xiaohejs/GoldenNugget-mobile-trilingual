@@ -9,7 +9,6 @@
 #import "remotecall.h"
 
 #import <QuartzCore/QuartzCore.h>
-#import <math.h>
 #import <mach-o/loader.h>
 
 static void DemoLog(NSString *line)
@@ -35,75 +34,97 @@ static void DemoLog(NSString *line)
     }
 }
 
-#define kDemoSnowFrameCount 30
-static int gDemoSnowFrameCount = 0;
-static char gDemoSnowFramePaths[kDemoSnowFrameCount][512];
+static char gDemoSnowTextPath[512] = {0};
+static char gDemoSnowCellConfigPath[512] = {0};
 
-int DemoSnowFrameCount(void)
+const char *DemoSnowTextPath(void)
 {
-    return gDemoSnowFrameCount;
+    return gDemoSnowTextPath;
 }
 
-const char *DemoSnowFramePath(int index)
+const char *DemoSnowCellConfigPath(void)
 {
-    if (index < 0 || index >= gDemoSnowFrameCount) return "";
-    return gDemoSnowFramePaths[index];
+    return gDemoSnowCellConfigPath;
 }
 
 void DemoPrepareSnowAssets(void)
 {
-    if (gDemoSnowFrameCount == kDemoSnowFrameCount) return;
+    if (gDemoSnowTextPath[0] && gDemoSnowCellConfigPath[0]) return;
     NSArray<NSString *> *paths = NSSearchPathForDirectoriesInDomains(
         NSDocumentDirectory, NSUserDomainMask, YES);
     if (!paths.count) return;
-    NSShadow *shadow = [[NSShadow alloc] init];
-    shadow.shadowColor = [UIColor colorWithWhite:1.0 alpha:0.55];
-    shadow.shadowBlurRadius = 3.0;
-    shadow.shadowOffset = CGSizeMake(0.0, 1.0);
-    NSDictionary<NSAttributedStringKey, id> *baseAttributes = @{
-        NSForegroundColorAttributeName: [UIColor colorWithWhite:0.0 alpha:0.80],
-        NSShadowAttributeName: shadow,
-    };
-    int written = 0;
-    for (int frame = 0; frame < kDemoSnowFrameCount; ++frame) {
-        NSString *framePath = [paths.firstObject
-            stringByAppendingPathComponent:[NSString stringWithFormat:
-                @"snow-frame-%02d.png", frame]];
-        const char *frameC = framePath.fileSystemRepresentation;
-        if (!frameC) break;
-        UIGraphicsImageRendererFormat *format =
-            [UIGraphicsImageRendererFormat defaultFormat];
-        format.scale = 1.0;
-        format.opaque = NO;
-        UIGraphicsImageRenderer *renderer =
-            [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(420, 912)
-                                                   format:format];
-        UIImage *image = [renderer imageWithActions:^(
-            UIGraphicsImageRendererContext *context) {
-            (void)context;
-            for (int particle = 0; particle < 40; ++particle) {
-                CGFloat x = 6.0 + (CGFloat)((particle * 53 + 17) % 300);
-                CGFloat baseY = (CGFloat)((particle * 211 + 37) % 912);
-                CGFloat speed = 14.0 + (CGFloat)((particle % 6) * 4);
-                CGFloat y = fmod(baseY + (CGFloat)frame * speed, 912.0) - 18.0;
-                CGFloat size = 8.0 + (CGFloat)((particle % 5) * 2);
-                UIFont *font = [UIFont systemFontOfSize:size
-                                                weight:UIFontWeightBold];
-                NSMutableDictionary<NSAttributedStringKey, id> *attributes =
-                    [baseAttributes mutableCopy];
-                attributes[NSFontAttributeName] = font;
-                [@"@xiaohejs" drawAtPoint:CGPointMake(x, y)
-                           withAttributes:attributes];
-            }
-        }];
-        NSData *png = image ? UIImagePNGRepresentation(image) : nil;
-        if (!png || ![png writeToFile:framePath atomically:YES]) break;
-        snprintf(gDemoSnowFramePaths[frame],
-                 sizeof(gDemoSnowFramePaths[frame]), "%s", frameC);
-        ++written;
+    NSString *textPath = [paths.firstObject
+        stringByAppendingPathComponent:@"snow-xiaohejs.png"];
+    NSString *cellPath = [paths.firstObject
+        stringByAppendingPathComponent:@"snow-cell.archive"];
+    const char *textC = textPath.fileSystemRepresentation;
+    const char *cellC = cellPath.fileSystemRepresentation;
+    if (!textC || !cellC) return;
+    snprintf(gDemoSnowTextPath, sizeof(gDemoSnowTextPath), "%s", textC);
+    snprintf(gDemoSnowCellConfigPath, sizeof(gDemoSnowCellConfigPath), "%s",
+             cellC);
+
+    UIGraphicsImageRendererFormat *format =
+        [UIGraphicsImageRendererFormat defaultFormat];
+    format.scale = 3.0;
+    format.opaque = NO;
+    UIGraphicsImageRenderer *renderer =
+        [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(180, 44)
+                                               format:format];
+    UIImage *image = [renderer imageWithActions:^(
+        UIGraphicsImageRendererContext *context) {
+        (void)context;
+        NSShadow *shadow = [[NSShadow alloc] init];
+        shadow.shadowColor = [UIColor colorWithWhite:0.0 alpha:0.55];
+        shadow.shadowBlurRadius = 2.0;
+        shadow.shadowOffset = CGSizeMake(0.0, 1.0);
+        UIFont *font = [UIFont systemFontOfSize:24.0
+                                        weight:UIFontWeightBold];
+        NSDictionary<NSAttributedStringKey, id> *attributes = @{
+            NSFontAttributeName: font,
+            NSForegroundColorAttributeName:
+                [UIColor colorWithWhite:1.0 alpha:0.96],
+            NSShadowAttributeName: shadow,
+        };
+        NSString *text = @"@xiaohejs";
+        CGSize size = [text sizeWithAttributes:attributes];
+        [text drawAtPoint:CGPointMake((180.0 - size.width) / 2.0,
+                                      (44.0 - size.height) / 2.0)
+           withAttributes:attributes];
+    }];
+    NSData *png = image ? UIImagePNGRepresentation(image) : nil;
+    BOOL pngOK = png && [png writeToFile:textPath atomically:YES];
+    NSData *cellArchive = nil;
+    @try {
+        CAEmitterCell *cell = [CAEmitterCell emitterCell];
+        cell.birthRate = 8.0f;
+        cell.lifetime = 9.0f;
+        cell.lifetimeRange = 2.0f;
+        cell.velocity = 60.0f;
+        cell.velocityRange = 30.0f;
+        cell.emissionLongitude = 1.5707963267948966;
+        cell.emissionRange = 0.6f;
+        cell.yAcceleration = 20.0f;
+        cell.scale = 0.35f;
+        cell.scaleRange = 0.12f;
+        cell.spin = 0.2f;
+        cell.spinRange = 0.8f;
+        cell.alphaSpeed = -0.08f;
+        cell.contentsScale = 3.0f;
+        cellArchive = [NSKeyedArchiver archivedDataWithRootObject:cell];
+        if (cellArchive) {
+            id restored = [NSKeyedUnarchiver unarchiveObjectWithData:cellArchive];
+            if (![restored isKindOfClass:[CAEmitterCell class]]) cellArchive = nil;
+        }
+    } @catch (__unused NSException *exception) {
+        cellArchive = nil;
     }
-    gDemoSnowFrameCount = written;
-    DemoLog([NSString stringWithFormat:@"SNOWFRAMES frames=%d", written]);
+    BOOL cellOK = cellArchive &&
+        [cellArchive writeToFile:cellPath atomically:YES];
+    DemoLog([NSString stringWithFormat:
+        @"SNOWASSETS image=%d png=%lu cell=%d archive=%lu", pngOK ? 1 : 0,
+        (unsigned long)png.length, cellOK ? 1 : 0,
+        (unsigned long)cellArchive.length]);
 }
 
 static void ReportRemoteCallStage(void (^report)(DemoPhase), NSInteger stage)

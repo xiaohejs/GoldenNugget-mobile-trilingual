@@ -29,8 +29,8 @@ extern kern_return_t mach_vm_read_overwrite(vm_map_t, mach_vm_address_t,
                                             mach_vm_size_t *);
 
 /* App-generated Assets: the target reads these paths from the app sandbox. */
-extern int DemoSnowFrameCount(void);
-extern const char *DemoSnowFramePath(int index);
+extern const char *DemoSnowTextPath(void);
+extern const char *DemoSnowCellConfigPath(void);
 
 static NSString *const KRWDuoRCErrorDomain = @"com.0xjohnny.krw.duo-rc";
 
@@ -1991,7 +1991,7 @@ static BOOL RCExecuteCooperativePACSignerWithJOPHashes(
 
 enum {
     RCDuoOverlaySpillBytes = 80,
-    RCDuoOverlayTableMax = 0x1000,
+    RCDuoOverlayTableMax = 0x400,
     RCDuoOverlayPhasePauseSeconds = 12,
 };
 
@@ -2375,10 +2375,12 @@ static BOOL RCDuoRunOverlay(
     uint64_t animationClass = RCDuoClass(signer, "CABasicAnimation");
     uint64_t timingClass = RCDuoClass(signer, "CAMediaTimingFunction");
     uint64_t arrayClass = RCDuoClass(signer, "NSArray");
-    uint64_t mutableArrayClass = RCDuoClass(signer, "NSMutableArray");
+    uint64_t keyedUnarchiverClass = RCDuoClass(signer, "NSKeyedUnarchiver");
+    uint64_t emitterLayerClass = RCDuoClass(signer, "CAEmitterLayer");
+    uint64_t emitterCellClass = RCDuoClass(signer, "CAEmitterCell");
     if (!appClass || !windowClass || !imageClass || !imageViewClass ||
         !stringClass || !numberClass || !animationClass || !arrayClass ||
-        !mutableArrayClass) {
+        !keyedUnarchiverClass || !emitterLayerClass || !emitterCellClass) {
         if (error) *error = RCError(165, @"UIKit class resolution failed");
         return NO;
     }
@@ -2414,21 +2416,23 @@ static BOOL RCDuoRunOverlay(
     RC_DUO_APPEND_TEXT(offsetDurationX, "2.4");
     RC_DUO_APPEND_TEXT(offsetDurationY, "3.2");
     RC_DUO_APPEND_TEXT(offsetStar, "star.fill");
-    RC_DUO_APPEND_TEXT(offsetSnowKeyAnimationDuration, "animationDuration");
 
-    int snowFrameCount = DemoSnowFrameCount();
-    if (snowFrameCount < 0) snowFrameCount = 0;
-    if (snowFrameCount > 32) snowFrameCount = 32;
-    size_t offsetSnowFrames[32] = {0};
-    for (int frame = 0; frame < snowFrameCount; ++frame) {
-        offsetSnowFrames[frame] = length;
-        const char *framePath = DemoSnowFramePath(frame);
-        if (!framePath) framePath = "";
-        size_t frameLength = strlen(framePath) + 1;
-        if (length + frameLength > sizeof(table)) return NO;
-        memcpy(table + length, framePath, frameLength);
-        length += frameLength;
-    }
+    size_t offsetSnowText = length;
+    const char *snowText = DemoSnowTextPath();
+    if (!snowText) snowText = "";
+    size_t snowTextLength = strlen(snowText) + 1;
+    if (length + snowTextLength > sizeof(table)) return NO;
+    memcpy(table + length, snowText, snowTextLength);
+    length += snowTextLength;
+    size_t offsetSnowCellConfig = length;
+    const char *snowCell = DemoSnowCellConfigPath();
+    if (!snowCell) snowCell = "";
+    size_t snowCellLength = strlen(snowCell) + 1;
+    if (length + snowCellLength > sizeof(table)) return NO;
+    memcpy(table + length, snowCell, snowCellLength);
+    length += snowCellLength;
+    RC_DUO_APPEND_TEXT(offsetSnowShape, "rectangle");
+    RC_DUO_APPEND_TEXT(offsetSnowRender, "unordered");
 #undef RC_DUO_APPEND_TEXT
     if (length > sizeof(table)) return NO;
 
@@ -2712,113 +2716,131 @@ static BOOL RCDuoRunOverlay(
             "addAnimation:forKey:", 2, animationY, keyBY, 0, 0, NULL,
             logger, error)) return NO;
     /*
-     * Optional snow: use a UIImageView animation built from pre-rendered
-     * frames.  This avoids CAEmitterLayer/Cell and its target-side heap/MTE
-     * lifetime problems while keeping the R overlay intact.
+     * Optional snow layer.  Keep this best-effort: the upstream overlay must
+     * still land if a snow-only call fails.  The snow image and CAEmitterCell
+     * dictionary are prepared by the host app before RemoteCall starts.
      */
-    uint64_t snowImageView = 0;
     {
-        uint64_t snowArray = 0, snowView = 0, snowFirst = 0, snowImage = 0;
-        uint64_t snowPath = 0, snowKeyDuration = 0, snowNumber = 0;
+        uint64_t snowWindowLayer = 0, snowLayer = 0, snowCell = 0;
+        uint64_t snowArray = 0, snowPath = 0, snowImage = 0, snowCGImage = 0;
+        uint64_t snowShape = 0, snowRender = 0, snowCellPath = 0;
+        uint64_t cfRetainFn = (uint64_t)(uintptr_t)dlsym(RTLD_DEFAULT,
+                                                         "CFRetain");
+        if (cfRetainFn &&
+            !RCDuoTranslateSharedCacheAddress(signer, cfRetainFn, YES,
+                &cfRetainFn, error, @"CFRetain")) {
+            cfRetainFn = 0;
+        }
         BOOL snowOK = NO;
-        if (window && snowFrameCount > 0) {
-            if (RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
-                    exceptionPort, pending, pendingActive, objcMsgSend,
-                    mutableArrayClass, "array", 0, 0, 0, 0, 0, &snowArray,
-                    logger, error) && snowArray &&
-                RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
-                    exceptionPort, pending, pendingActive, objcMsgSend,
-                    snowArray, "retain", 0, 0, 0, 0, 0, NULL, logger,
-                    error)) {
-                BOOL framesOK = YES;
-                for (int frame = 0; frame < snowFrameCount; ++frame) {
-                    snowPath = 0;
-                    snowImage = 0;
-                    if (!RCDuoRemoteMessage(signer, targetThread,
-                            targetOriginalOptions, exceptionPort, pending,
-                            pendingActive, objcMsgSend, stringClass,
-                            "stringWithUTF8String:", 1,
-                            buffer + offsetSnowFrames[frame], 0, 0, 0,
-                            &snowPath, logger, error) || !snowPath ||
-                        !RCDuoRemoteMessage(signer, targetThread,
-                            targetOriginalOptions, exceptionPort, pending,
-                            pendingActive, objcMsgSend, imageClass,
-                            "imageWithContentsOfFile:", 1, snowPath, 0, 0, 0,
-                            &snowImage, logger, error) || !snowImage ||
-                        !RCDuoRemoteMessage(signer, targetThread,
-                            targetOriginalOptions, exceptionPort, pending,
-                            pendingActive, objcMsgSend, snowArray, "addObject:",
-                            1, snowImage, 0, 0, 0, NULL, logger, error)) {
-                        framesOK = NO;
-                        break;
-                    }
-                }
-                if (framesOK &&
-                    RCDuoRemoteMessage(signer, targetThread,
-                        targetOriginalOptions, exceptionPort, pending,
-                        pendingActive, objcMsgSend, snowArray, "firstObject",
-                        0, 0, 0, 0, 0, &snowFirst, logger, error) &&
-                    snowFirst &&
-                    RCDuoRemoteMessage(signer, targetThread,
-                        targetOriginalOptions, exceptionPort, pending,
-                        pendingActive, objcMsgSend, imageViewClass, "alloc", 0,
-                        0, 0, 0, 0, &snowView, logger, error) && snowView &&
-                    RCDuoRemoteMessage(signer, targetThread,
-                        targetOriginalOptions, exceptionPort, pending,
-                        pendingActive, objcMsgSend, snowView, "initWithImage:",
-                        1, snowFirst, 0, 0, 0, &snowView, logger, error) &&
-                    snowView &&
-                    RCDuoRemoteMessage(signer, targetThread,
-                        targetOriginalOptions, exceptionPort, pending,
-                        pendingActive, objcMsgSend, snowView,
-                        "setAnimationImages:", 1, snowArray, 0, 0, 0, NULL,
-                        logger, error) &&
-                    RCDuoRemoteMessage(signer, targetThread,
-                        targetOriginalOptions, exceptionPort, pending,
-                        pendingActive, objcMsgSend, snowView, "retain", 0, 0,
-                        0, 0, 0, NULL, logger, error) &&
-                    RCDuoRemoteMessage(signer, targetThread,
-                        targetOriginalOptions, exceptionPort, pending,
-                        pendingActive, objcMsgSend, stringClass,
-                        "stringWithUTF8String:", 1,
-                        buffer + offsetSnowKeyAnimationDuration, 0, 0, 0,
-                        &snowKeyDuration, logger, error) && snowKeyDuration &&
-                    RCDuoRemoteMessage(signer, targetThread,
-                        targetOriginalOptions, exceptionPort, pending,
-                        pendingActive, objcMsgSend, numberClass, "numberWithInt:",
-                        1, 1, 0, 0, 0, &snowNumber, logger, error) &&
-                    snowNumber &&
-                    RCDuoRemoteMessage(signer, targetThread,
-                        targetOriginalOptions, exceptionPort, pending,
-                        pendingActive, objcMsgSend, snowView,
-                        "setValue:forKey:", 2, snowNumber, snowKeyDuration, 0, 0,
-                        NULL, logger, error) &&
-                    RCDuoRemoteMessage(signer, targetThread,
-                        targetOriginalOptions, exceptionPort, pending,
-                        pendingActive, objcMsgSend, window,
-                        "insertSubview:atIndex:", 2, snowView, 0, 0, 0, NULL,
-                        logger, error)) {
-                    snowImageView = snowView;
-                    snowOK = YES;
-                }
-            }
+        if (host && offsetSnowText && offsetSnowCellConfig &&
+            offsetSnowShape && offsetSnowRender &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                emitterLayerClass, "alloc", 0, 0, 0, 0, 0, &snowLayer, logger,
+                error) && snowLayer &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowLayer,
+                "init", 0, 0, 0, 0, 0, &snowLayer, logger, error) &&
+            snowLayer &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowLayer,
+                "retain", 0, 0, 0, 0, 0, NULL, logger, error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, stringClass,
+                "stringWithUTF8String:", 1, buffer + offsetSnowShape, 0, 0, 0,
+                &snowShape, logger, error) && snowShape &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, stringClass,
+                "stringWithUTF8String:", 1, buffer + offsetSnowRender, 0, 0, 0,
+                &snowRender, logger, error) && snowRender &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowLayer,
+                "setEmitterShape:", 1, snowShape, 0, 0, 0, NULL, logger,
+                error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowLayer,
+                "setRenderMode:", 1, snowRender, 0, 0, 0, NULL, logger, error) &&
+            RCDuoInvokeFloat(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowLayer, RCDuoSelector(signer, "setBirthRate:"),
+                1.0f, logger, error, @"snow-layer-birth") &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, stringClass,
+                "stringWithUTF8String:", 1, buffer + offsetSnowText, 0, 0, 0,
+                &snowPath, logger, error) && snowPath &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, imageClass,
+                "imageWithContentsOfFile:", 1, snowPath, 0, 0, 0, &snowImage,
+                logger, error) && snowImage &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowImage,
+                "retain", 0, 0, 0, 0, 0, NULL, logger, error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowImage,
+                "CGImage", 0, 0, 0, 0, 0, &snowCGImage, logger, error) &&
+            snowCGImage && cfRetainFn && (arguments[0] = snowCGImage, YES) &&
+            RCDuoRemoteDispatch(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, cfRetainFn, arguments,
+                1, NULL, 0, NULL, logger, error, @"snow-cgimage-retain") &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, stringClass,
+                "stringWithUTF8String:", 1, buffer + offsetSnowCellConfig, 0, 0,
+                0, &snowCellPath, logger, error) && snowCellPath &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                keyedUnarchiverClass, "unarchiveObjectWithFile:", 1,
+                snowCellPath, 0, 0, 0, &snowCell, logger, error) &&
+            snowCell &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowCell,
+                "retain", 0, 0, 0, 0, 0, NULL, logger, error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowCell,
+                "setContents:", 1, snowCGImage, 0, 0, 0, NULL, logger, error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, arrayClass,
+                "arrayWithObject:", 1, snowCell, 0, 0, 0, &snowArray, logger,
+                error) && snowArray &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowArray,
+                "retain", 0, 0, 0, 0, 0, NULL, logger, error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowLayer,
+                "setEmitterCells:", 1, snowArray, 0, 0, 0, NULL, logger,
+                error) &&
+            RCDuoInvokeCGRect(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowLayer, RCDuoSelector(signer, "setFrame:"),
+                (CGRect){{0, 0}, {420, 960}}, logger, error,
+                @"snow-layer-frame") &&
+            RCDuoInvokeCGPoint(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowLayer,
+                RCDuoSelector(signer, "setEmitterPosition:"),
+                (CGPoint){210, 480}, logger, error,
+                @"snow-layer-position") &&
+            RCDuoInvokeCGSize(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowLayer, RCDuoSelector(signer, "setEmitterSize:"),
+                (CGSize){420, 960}, logger, error, @"snow-layer-size") &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, window,
+                "layer", 0, 0, 0, 0, 0, &snowWindowLayer, logger, error) &&
+            snowWindowLayer &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                snowWindowLayer, "insertSublayer:atIndex:", 2, snowLayer, 0,
+                0, 0, NULL, logger, error)) {
+            snowOK = YES;
         }
         RCLog(logger,
-            @"RC DUO OVERLAY snow view=0x%016llx frames=%d image=0x%016llx ok=%d",
-            snowView, snowFrameCount, snowImage, snowOK ? 1 : 0);
+            @"RC DUO OVERLAY snow window_layer=0x%016llx layer=0x%016llx cell=0x%016llx image=0x%016llx ok=%d",
+            snowWindowLayer, snowLayer, snowCell, snowImage, snowOK ? 1 : 0);
     }
 
     if (!RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
             exceptionPort, pending, pendingActive, objcMsgSend, window,
             "setHidden:", 1, 0, 0, 0, 0, NULL, logger, error)) return NO;
-    if (snowImageView) {
-        if (!RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
-                exceptionPort, pending, pendingActive, objcMsgSend,
-                snowImageView, "startAnimating", 0, 0, 0, 0, 0, NULL, logger,
-                error)) {
-            RCLog(logger, @"RC DUO OVERLAY snow start=FAILED");
-        }
-    }
     /* Do not enter another nested SpringBoard run loop after unhiding the
      * window.  Restore the captured outer main-loop state immediately; that
      * loop performs the normal CoreAnimation commit without keeping the
