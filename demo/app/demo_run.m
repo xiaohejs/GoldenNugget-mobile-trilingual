@@ -66,7 +66,7 @@ void DemoPrepareSnowAssets(void)
 
     UIGraphicsImageRendererFormat *format =
         [UIGraphicsImageRendererFormat defaultFormat];
-    format.scale = 3.0;
+    format.scale = 1.0;
     format.opaque = NO;
     UIGraphicsImageRenderer *renderer =
         [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(63, 15)

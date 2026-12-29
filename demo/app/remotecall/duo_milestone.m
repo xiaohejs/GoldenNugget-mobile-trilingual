@@ -3142,7 +3142,7 @@ static BOOL RCDuoRunOverlay(
     }
 
     {
-        uint64_t snowWindowLayer = 0, snowPath = 0, snowData = 0;
+        uint64_t snowWindowLayer = 0, snowPath = 0;
         uint64_t snowImage = 0, keyX = 0, keyY = 0, keyRot = 0;
         uint64_t yAnimation = 0, rotAnimation = 0, xAnimation = 0;
         uint64_t fromY = 0, toY = 0, fromRot = 0, toRot = 0;
@@ -3173,21 +3173,10 @@ static BOOL RCDuoRunOverlay(
                 "stringWithUTF8String:", 1, buffer + offsetSnowText, 0, 0, 0,
                 &snowPath, logger, error) && snowPath &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
-                exceptionPort, pending, pendingActive, objcMsgSend, dataClass,
-                "dataWithContentsOfFile:", 1, snowPath, 0, 0, 0, &snowData,
-                logger, error) && snowData) {
-            arguments[0] = buffer + offsetSnowScale;
-            if (!RCDuoRemoteDispatch(signer, targetThread,
-                    targetOriginalOptions, exceptionPort, pending, pendingActive,
-                    atofFn, arguments, 1, NULL, 0, NULL, logger, error,
-                    @"snow-image-scale") ||
-                !RCDuoRemoteMessage(signer, targetThread,
-                    targetOriginalOptions, exceptionPort, pending, pendingActive,
-                    objcMsgSend, imageClass, "imageWithData:scale:", 1,
-                    snowData, 0, 0, 0, &snowImage, logger, error) ||
-                !snowImage) {
-                setupOK = NO;
-            }
+                exceptionPort, pending, pendingActive, objcMsgSend, imageClass,
+                "imageWithContentsOfFile:", 1, snowPath, 0, 0, 0, &snowImage,
+                logger, error) && snowImage) {
+            setupOK = YES;
         } else {
             setupOK = NO;
         }
