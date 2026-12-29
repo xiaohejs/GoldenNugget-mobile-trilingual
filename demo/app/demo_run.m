@@ -33,6 +33,88 @@ static void DemoLog(NSString *line)
     }
 }
 
+static char gDemoSnowTextPath[512] = {0};
+static char gDemoSnowCellConfigPath[512] = {0};
+
+const char *DemoSnowTextPath(void)
+{
+    return gDemoSnowTextPath;
+}
+
+const char *DemoSnowCellConfigPath(void)
+{
+    return gDemoSnowCellConfigPath;
+}
+
+void DemoPrepareSnowAssets(void)
+{
+    if (gDemoSnowTextPath[0] && gDemoSnowCellConfigPath[0]) return;
+    NSArray<NSString *> *paths = NSSearchPathForDirectoriesInDomains(
+        NSDocumentDirectory, NSUserDomainMask, YES);
+    if (!paths.count) return;
+    NSString *textPath = [paths.firstObject
+        stringByAppendingPathComponent:@"snow-xiaohejs.png"];
+    NSString *cellPath = [paths.firstObject
+        stringByAppendingPathComponent:@"snow-cell.plist"];
+    const char *textC = textPath.fileSystemRepresentation;
+    const char *cellC = cellPath.fileSystemRepresentation;
+    if (!textC || !cellC) return;
+    snprintf(gDemoSnowTextPath, sizeof(gDemoSnowTextPath), "%s", textC);
+    snprintf(gDemoSnowCellConfigPath, sizeof(gDemoSnowCellConfigPath), "%s",
+             cellC);
+
+    UIGraphicsImageRendererFormat *format =
+        [UIGraphicsImageRendererFormat defaultFormat];
+    format.scale = 3.0;
+    format.opaque = NO;
+    UIGraphicsImageRenderer *renderer =
+        [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(180, 44)
+                                               format:format];
+    UIImage *image = [renderer imageWithActions:^(
+        UIGraphicsImageRendererContext *context) {
+        (void)context;
+        NSShadow *shadow = [[NSShadow alloc] init];
+        shadow.shadowColor = [UIColor colorWithWhite:1.0 alpha:0.55];
+        shadow.shadowBlurRadius = 3.0;
+        shadow.shadowOffset = CGSizeMake(0.0, 1.0);
+        UIFont *font = [UIFont systemFontOfSize:24.0
+                                        weight:UIFontWeightBold];
+        NSDictionary<NSAttributedStringKey, id> *attributes = @{
+            NSFontAttributeName: font,
+            NSForegroundColorAttributeName:
+                [UIColor colorWithWhite:0.0 alpha:0.96],
+            NSShadowAttributeName: shadow,
+        };
+        NSString *text = @"@xiaohejs";
+        CGSize size = [text sizeWithAttributes:attributes];
+        [text drawAtPoint:CGPointMake((180.0 - size.width) / 2.0,
+                                      (44.0 - size.height) / 2.0)
+           withAttributes:attributes];
+    }];
+    NSData *png = image ? UIImagePNGRepresentation(image) : nil;
+    BOOL pngOK = png && [png writeToFile:textPath atomically:YES];
+    NSDictionary *cell = @{
+        @"birthRate": @8.0,
+        @"lifetime": @9.0,
+        @"lifetimeRange": @2.0,
+        @"velocity": @60.0,
+        @"velocityRange": @30.0,
+        @"emissionLongitude": @1.5707963267948966,
+        @"emissionRange": @0.6,
+        @"yAcceleration": @20.0,
+        @"scale": @0.35,
+        @"scaleRange": @0.12,
+        @"spin": @0.2,
+        @"spinRange": @0.8,
+        @"alphaSpeed": @-0.08,
+        @"contentsScale": @3.0,
+    };
+    BOOL cellOK = [cell writeToFile:cellPath atomically:YES];
+    DemoLog([NSString stringWithFormat:
+        @"SNOWASSETS image=%d png=%lu cell=%d", pngOK ? 1 : 0,
+        (unsigned long)png.length, cellOK ? 1 : 0]);
+}
+
 static void ReportRemoteCallStage(void (^report)(DemoPhase), NSInteger stage)
 {
     switch (stage) {

@@ -1,4 +1,9 @@
 #import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
+
+/// Writes the target snow image and CAEmitterCell configuration into the app's
+/// Documents folder so SpringBoard can load them by path during RemoteCall.
+void DemoPrepareSnowAssets(void);
 
 // UI phases reported to SwiftUI. Keep in sync with content_view.swift.
 typedef NS_ENUM(NSInteger, DemoPhase) {

@@ -28,6 +28,10 @@ extern kern_return_t mach_vm_read_overwrite(vm_map_t, mach_vm_address_t,
                                             mach_vm_address_t,
                                             mach_vm_size_t *);
 
+/* App-generated Assets: the target reads these paths from the app sandbox. */
+extern const char *DemoSnowTextPath(void);
+extern const char *DemoSnowCellConfigPath(void);
+
 static NSString *const KRWDuoRCErrorDomain = @"com.0xjohnny.krw.duo-rc";
 
 static const uint64_t kDuoTagMask = 0x0f00000000000000ULL;
@@ -1987,7 +1991,7 @@ static BOOL RCExecuteCooperativePACSignerWithJOPHashes(
 
 enum {
     RCDuoOverlaySpillBytes = 80,
-    RCDuoOverlayTableMax = 0x140,
+    RCDuoOverlayTableMax = 0x400,
     RCDuoOverlayPhasePauseSeconds = 12,
 };
 
@@ -2223,6 +2227,112 @@ static BOOL RCDuoEnableNoPtrauthThreadState(
     return YES;
 }
 
+static BOOL RCDuoInvokeStruct(
+    RCDuoPACSigner *signer, uint64_t targetThread,
+    uint64_t targetOriginalOptions, mach_port_t exceptionPort,
+    RCDuoExceptionMessage *pending, BOOL *pendingActive,
+    uint64_t objcMsgSend, uint64_t mallocFn, uint64_t setjmpFn,
+    uint64_t target, uint64_t selector, const void *bytes, size_t size,
+    krw_log_block_t logger, NSError **error, NSString *label) {
+    if (!bytes || size == 0 || size > 0x70) return NO;
+    uint64_t argumentBuffer = 0;
+    uint64_t arguments[8] = {0};
+    arguments[0] = 0x80;
+    if (!RCDuoRemoteDispatch(signer, targetThread, targetOriginalOptions,
+            exceptionPort, pending, pendingActive, mallocFn, arguments, 1,
+            NULL, 0, &argumentBuffer, logger, error, label) ||
+        !argumentBuffer) return NO;
+    uint64_t words[10] = {0};
+    memcpy(words, bytes, size);
+    arguments[0] = argumentBuffer;
+    if (!RCDuoRemoteDispatch(signer, targetThread, targetOriginalOptions,
+            exceptionPort, pending, pendingActive, setjmpFn, arguments, 1,
+            words, 10, NULL, logger, error, label)) return NO;
+    uint64_t signature = 0, invocationClass = 0, invocation = 0;
+    if (!RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+            exceptionPort, pending, pendingActive, objcMsgSend, target,
+            "methodSignatureForSelector:", 1, selector, 0, 0, 0, &signature,
+            logger, error) || !signature ||
+        !RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+            exceptionPort, pending, pendingActive, objcMsgSend, signature,
+            "retain", 0, 0, 0, 0, 0, NULL, logger, error) ||
+        !(invocationClass = RCDuoClass(signer, "NSInvocation")) ||
+        !RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+            exceptionPort, pending, pendingActive, objcMsgSend,
+            invocationClass, "invocationWithMethodSignature:", 1, signature,
+            0, 0, 0, &invocation, logger, error) || !invocation ||
+        !RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+            exceptionPort, pending, pendingActive, objcMsgSend, invocation,
+            "retain", 0, 0, 0, 0, 0, NULL, logger, error) ||
+        !RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+            exceptionPort, pending, pendingActive, objcMsgSend, invocation,
+            "setTarget:", 1, target, 0, 0, 0, NULL, logger, error) ||
+        !RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+            exceptionPort, pending, pendingActive, objcMsgSend, invocation,
+            "setSelector:", 1, selector, 0, 0, 0, NULL, logger, error) ||
+        !RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+            exceptionPort, pending, pendingActive, objcMsgSend, invocation,
+            "setArgument:atIndex:", 2, argumentBuffer, 2, 0, 0, NULL, logger,
+            error) ||
+        !RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+            exceptionPort, pending, pendingActive, objcMsgSend, invocation,
+            "retainArguments", 0, 0, 0, 0, 0, NULL, logger, error) ||
+        !RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+            exceptionPort, pending, pendingActive, objcMsgSend, invocation,
+            "invoke", 0, 0, 0, 0, 0, NULL, logger, error)) return NO;
+    return YES;
+}
+
+static BOOL RCDuoInvokeCGRect(
+    RCDuoPACSigner *signer, uint64_t targetThread,
+    uint64_t targetOriginalOptions, mach_port_t exceptionPort,
+    RCDuoExceptionMessage *pending, BOOL *pendingActive,
+    uint64_t objcMsgSend, uint64_t mallocFn, uint64_t setjmpFn,
+    uint64_t target, uint64_t selector, CGRect rect,
+    krw_log_block_t logger, NSError **error, NSString *label) {
+    return RCDuoInvokeStruct(signer, targetThread, targetOriginalOptions,
+        exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+        setjmpFn, target, selector, &rect, sizeof(rect), logger, error, label);
+}
+
+static BOOL RCDuoInvokeCGPoint(
+    RCDuoPACSigner *signer, uint64_t targetThread,
+    uint64_t targetOriginalOptions, mach_port_t exceptionPort,
+    RCDuoExceptionMessage *pending, BOOL *pendingActive,
+    uint64_t objcMsgSend, uint64_t mallocFn, uint64_t setjmpFn,
+    uint64_t target, uint64_t selector, CGPoint point,
+    krw_log_block_t logger, NSError **error, NSString *label) {
+    return RCDuoInvokeStruct(signer, targetThread, targetOriginalOptions,
+        exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+        setjmpFn, target, selector, &point, sizeof(point), logger, error,
+        label);
+}
+
+static BOOL RCDuoInvokeCGSize(
+    RCDuoPACSigner *signer, uint64_t targetThread,
+    uint64_t targetOriginalOptions, mach_port_t exceptionPort,
+    RCDuoExceptionMessage *pending, BOOL *pendingActive,
+    uint64_t objcMsgSend, uint64_t mallocFn, uint64_t setjmpFn,
+    uint64_t target, uint64_t selector, CGSize size,
+    krw_log_block_t logger, NSError **error, NSString *label) {
+    return RCDuoInvokeStruct(signer, targetThread, targetOriginalOptions,
+        exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+        setjmpFn, target, selector, &size, sizeof(size), logger, error, label);
+}
+
+static BOOL RCDuoInvokeFloat(
+    RCDuoPACSigner *signer, uint64_t targetThread,
+    uint64_t targetOriginalOptions, mach_port_t exceptionPort,
+    RCDuoExceptionMessage *pending, BOOL *pendingActive,
+    uint64_t objcMsgSend, uint64_t mallocFn, uint64_t setjmpFn,
+    uint64_t target, uint64_t selector, float value,
+    krw_log_block_t logger, NSError **error, NSString *label) {
+    return RCDuoInvokeStruct(signer, targetThread, targetOriginalOptions,
+        exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+        setjmpFn, target, selector, &value, sizeof(value), logger, error,
+        label);
+}
+
 static BOOL RCDuoRunOverlay(
     RCDuoPACSigner *signer, uint64_t targetThread,
     uint64_t targetOriginalOptions, mach_port_t exceptionPort,
@@ -2264,8 +2374,13 @@ static BOOL RCDuoRunOverlay(
     uint64_t numberClass = RCDuoClass(signer, "NSNumber");
     uint64_t animationClass = RCDuoClass(signer, "CABasicAnimation");
     uint64_t timingClass = RCDuoClass(signer, "CAMediaTimingFunction");
+    uint64_t arrayClass = RCDuoClass(signer, "NSArray");
+    uint64_t snowConfigClass = RCDuoClass(signer, "NSDictionary");
+    uint64_t emitterLayerClass = RCDuoClass(signer, "CAEmitterLayer");
+    uint64_t emitterCellClass = RCDuoClass(signer, "CAEmitterCell");
     if (!appClass || !windowClass || !imageClass || !imageViewClass ||
-        !stringClass || !numberClass || !animationClass) {
+        !stringClass || !numberClass || !animationClass || !arrayClass ||
+        !snowConfigClass || !emitterLayerClass || !emitterCellClass) {
         if (error) *error = RCError(165, @"UIKit class resolution failed");
         return NO;
     }
@@ -2301,13 +2416,30 @@ static BOOL RCDuoRunOverlay(
     RC_DUO_APPEND_TEXT(offsetDurationX, "2.4");
     RC_DUO_APPEND_TEXT(offsetDurationY, "3.2");
     RC_DUO_APPEND_TEXT(offsetStar, "star.fill");
+
+    size_t offsetSnowText = length;
+    const char *snowText = DemoSnowTextPath();
+    if (!snowText) snowText = "";
+    size_t snowTextLength = strlen(snowText) + 1;
+    if (length + snowTextLength > sizeof(table)) return NO;
+    memcpy(table + length, snowText, snowTextLength);
+    length += snowTextLength;
+    size_t offsetSnowCellConfig = length;
+    const char *snowCell = DemoSnowCellConfigPath();
+    if (!snowCell) snowCell = "";
+    size_t snowCellLength = strlen(snowCell) + 1;
+    if (length + snowCellLength > sizeof(table)) return NO;
+    memcpy(table + length, snowCell, snowCellLength);
+    length += snowCellLength;
+    RC_DUO_APPEND_TEXT(offsetSnowShape, "rectangle");
+    RC_DUO_APPEND_TEXT(offsetSnowRender, "unordered");
 #undef RC_DUO_APPEND_TEXT
     if (length > sizeof(table)) return NO;
 
     uint64_t result = 0;
     uint64_t arguments[8] = {0};
     if (progress) progress(1);
-    arguments[0] = 0x400;
+    arguments[0] = RCDuoOverlayTableMax;
     if (!RCDuoRemoteDispatch(signer, targetThread, targetOriginalOptions,
             exceptionPort, pending, pendingActive, mallocFn, arguments, 1,
             NULL, 0, &result, logger, error, @"malloc")) return NO;
@@ -2315,7 +2447,7 @@ static BOOL RCDuoRunOverlay(
     if (!buffer) return NO;
     arguments[0] = buffer;
     arguments[1] = 0;
-    arguments[2] = 0x400;
+    arguments[2] = RCDuoOverlayTableMax;
     if (!RCDuoRemoteDispatch(signer, targetThread, targetOriginalOptions,
             exceptionPort, pending, pendingActive, memsetFn, arguments, 3,
             NULL, 0, NULL, logger, error, @"memset")) return NO;
@@ -2583,6 +2715,116 @@ static BOOL RCDuoRunOverlay(
             pending, pendingActive, objcMsgSend, layer,
             "addAnimation:forKey:", 2, animationY, keyBY, 0, 0, NULL,
             logger, error)) return NO;
+    /*
+     * Optional snow layer.  Keep this best-effort: the upstream overlay must
+     * still land if a snow-only call fails.  The snow image and CAEmitterCell
+     * dictionary are prepared by the host app before RemoteCall starts.
+     */
+    {
+        uint64_t snowHostLayer = 0, snowLayer = 0, snowCell = 0;
+        uint64_t snowArray = 0, snowPath = 0, snowImage = 0, snowCGImage = 0;
+        uint64_t snowShape = 0, snowRender = 0, snowCellPath = 0;
+        uint64_t snowCellConfig = 0;
+        BOOL snowOK = NO;
+        if (host && offsetSnowText && offsetSnowCellConfig &&
+            offsetSnowShape && offsetSnowRender &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                emitterLayerClass, "alloc", 0, 0, 0, 0, 0, &snowLayer, logger,
+                error) && snowLayer &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowLayer,
+                "init", 0, 0, 0, 0, 0, &snowLayer, logger, error) &&
+            snowLayer &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, stringClass,
+                "stringWithUTF8String:", 1, buffer + offsetSnowShape, 0, 0, 0,
+                &snowShape, logger, error) && snowShape &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, stringClass,
+                "stringWithUTF8String:", 1, buffer + offsetSnowRender, 0, 0, 0,
+                &snowRender, logger, error) && snowRender &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowLayer,
+                "setEmitterShape:", 1, snowShape, 0, 0, 0, NULL, logger,
+                error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowLayer,
+                "setRenderMode:", 1, snowRender, 0, 0, 0, NULL, logger, error) &&
+            RCDuoInvokeFloat(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowLayer, RCDuoSelector(signer, "setBirthRate:"),
+                1.0f, logger, error, @"snow-layer-birth") &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, stringClass,
+                "stringWithUTF8String:", 1, buffer + offsetSnowText, 0, 0, 0,
+                &snowPath, logger, error) && snowPath &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, imageClass,
+                "imageWithContentsOfFile:", 1, snowPath, 0, 0, 0, &snowImage,
+                logger, error) && snowImage &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowImage,
+                "CGImage", 0, 0, 0, 0, 0, &snowCGImage, logger, error) &&
+            snowCGImage &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, stringClass,
+                "stringWithUTF8String:", 1, buffer + offsetSnowCellConfig, 0, 0,
+                0, &snowCellPath, logger, error) && snowCellPath &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                snowConfigClass, "dictionaryWithContentsOfFile:", 1,
+                snowCellPath, 0, 0, 0, &snowCellConfig, logger, error) &&
+            snowCellConfig &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                emitterCellClass, "emitterCell", 0, 0, 0, 0, 0, &snowCell,
+                logger, error) && snowCell &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowCell,
+                "setValuesForKeysWithDictionary:", 1, snowCellConfig, 0, 0, 0,
+                NULL, logger, error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowCell,
+                "setContents:", 1, snowCGImage, 0, 0, 0, NULL, logger, error) &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, arrayClass,
+                "arrayWithObject:", 1, snowCell, 0, 0, 0, &snowArray, logger,
+                error) && snowArray &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, snowLayer,
+                "setEmitterCells:", 1, snowArray, 0, 0, 0, NULL, logger,
+                error) &&
+            RCDuoInvokeCGRect(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowLayer, RCDuoSelector(signer, "setFrame:"),
+                (CGRect){{0, 0}, {420, 960}}, logger, error,
+                @"snow-layer-frame") &&
+            RCDuoInvokeCGPoint(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowLayer,
+                RCDuoSelector(signer, "setEmitterPosition:"),
+                (CGPoint){210, 480}, logger, error,
+                @"snow-layer-position") &&
+            RCDuoInvokeCGSize(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, mallocFn,
+                setjmpFn, snowLayer, RCDuoSelector(signer, "setEmitterSize:"),
+                (CGSize){420, 960}, logger, error, @"snow-layer-size") &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend, host,
+                "layer", 0, 0, 0, 0, 0, &snowHostLayer, logger, error) &&
+            snowHostLayer &&
+            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, objcMsgSend,
+                snowHostLayer, "addSublayer:", 1, snowLayer, 0, 0, 0, NULL,
+                logger, error)) {
+            snowOK = YES;
+        }
+        RCLog(logger,
+            @"RC DUO OVERLAY snow host_layer=0x%016llx layer=0x%016llx cell=0x%016llx image=0x%016llx ok=%d",
+            snowHostLayer, snowLayer, snowCell, snowImage, snowOK ? 1 : 0);
+    }
+
     if (!RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
             exceptionPort, pending, pendingActive, objcMsgSend, window,
             "setHidden:", 1, 0, 0, 0, 0, NULL, logger, error)) return NO;

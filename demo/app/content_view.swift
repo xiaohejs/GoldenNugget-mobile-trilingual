@@ -90,6 +90,7 @@ struct ContentView: View {
         phase = .kaslr
         // Long exploit phases: keep the display from sleeping mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
+        DemoPrepareSnowAssets()
         RemoteCallRun { newPhase in
             DispatchQueue.main.async {
                 if let mapped = Phase(rawValue: Int(newPhase.rawValue)) {
