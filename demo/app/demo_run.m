@@ -8,6 +8,7 @@
 #import "rc_compat.h"
 #import "remotecall.h"
 
+#import <QuartzCore/QuartzCore.h>
 #import <mach-o/loader.h>
 
 static void DemoLog(NSString *line)
@@ -55,7 +56,7 @@ void DemoPrepareSnowAssets(void)
     NSString *textPath = [paths.firstObject
         stringByAppendingPathComponent:@"snow-xiaohejs.png"];
     NSString *cellPath = [paths.firstObject
-        stringByAppendingPathComponent:@"snow-cell.plist"];
+        stringByAppendingPathComponent:@"snow-cell.archive"];
     const char *textC = textPath.fileSystemRepresentation;
     const char *cellC = cellPath.fileSystemRepresentation;
     if (!textC || !cellC) return;
@@ -93,26 +94,37 @@ void DemoPrepareSnowAssets(void)
     }];
     NSData *png = image ? UIImagePNGRepresentation(image) : nil;
     BOOL pngOK = png && [png writeToFile:textPath atomically:YES];
-    NSDictionary *cell = @{
-        @"birthRate": @8.0,
-        @"lifetime": @9.0,
-        @"lifetimeRange": @2.0,
-        @"velocity": @60.0,
-        @"velocityRange": @30.0,
-        @"emissionLongitude": @1.5707963267948966,
-        @"emissionRange": @0.6,
-        @"yAcceleration": @20.0,
-        @"scale": @0.35,
-        @"scaleRange": @0.12,
-        @"spin": @0.2,
-        @"spinRange": @0.8,
-        @"alphaSpeed": @-0.08,
-        @"contentsScale": @3.0,
-    };
-    BOOL cellOK = [cell writeToFile:cellPath atomically:YES];
+    NSData *cellArchive = nil;
+    @try {
+        CAEmitterCell *cell = [CAEmitterCell emitterCell];
+        cell.birthRate = 8.0f;
+        cell.lifetime = 9.0f;
+        cell.lifetimeRange = 2.0f;
+        cell.velocity = 60.0f;
+        cell.velocityRange = 30.0f;
+        cell.emissionLongitude = 1.5707963267948966;
+        cell.emissionRange = 0.6f;
+        cell.yAcceleration = 20.0f;
+        cell.scale = 0.35f;
+        cell.scaleRange = 0.12f;
+        cell.spin = 0.2f;
+        cell.spinRange = 0.8f;
+        cell.alphaSpeed = -0.08f;
+        cell.contentsScale = 3.0f;
+        cellArchive = [NSKeyedArchiver archivedDataWithRootObject:cell];
+        if (cellArchive) {
+            id restored = [NSKeyedUnarchiver unarchiveObjectWithData:cellArchive];
+            if (![restored isKindOfClass:[CAEmitterCell class]]) cellArchive = nil;
+        }
+    } @catch (__unused NSException *exception) {
+        cellArchive = nil;
+    }
+    BOOL cellOK = cellArchive &&
+        [cellArchive writeToFile:cellPath atomically:YES];
     DemoLog([NSString stringWithFormat:
-        @"SNOWASSETS image=%d png=%lu cell=%d", pngOK ? 1 : 0,
-        (unsigned long)png.length, cellOK ? 1 : 0]);
+        @"SNOWASSETS image=%d png=%lu cell=%d archive=%lu", pngOK ? 1 : 0,
+        (unsigned long)png.length, cellOK ? 1 : 0,
+        (unsigned long)cellArchive.length]);
 }
 
 static void ReportRemoteCallStage(void (^report)(DemoPhase), NSInteger stage)

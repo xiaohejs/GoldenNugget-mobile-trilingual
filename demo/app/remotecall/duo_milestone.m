@@ -2375,12 +2375,12 @@ static BOOL RCDuoRunOverlay(
     uint64_t animationClass = RCDuoClass(signer, "CABasicAnimation");
     uint64_t timingClass = RCDuoClass(signer, "CAMediaTimingFunction");
     uint64_t arrayClass = RCDuoClass(signer, "NSArray");
-    uint64_t snowConfigClass = RCDuoClass(signer, "NSDictionary");
+    uint64_t keyedUnarchiverClass = RCDuoClass(signer, "NSKeyedUnarchiver");
     uint64_t emitterLayerClass = RCDuoClass(signer, "CAEmitterLayer");
     uint64_t emitterCellClass = RCDuoClass(signer, "CAEmitterCell");
     if (!appClass || !windowClass || !imageClass || !imageViewClass ||
         !stringClass || !numberClass || !animationClass || !arrayClass ||
-        !snowConfigClass || !emitterLayerClass || !emitterCellClass) {
+        !keyedUnarchiverClass || !emitterLayerClass || !emitterCellClass) {
         if (error) *error = RCError(165, @"UIKit class resolution failed");
         return NO;
     }
@@ -2724,7 +2724,6 @@ static BOOL RCDuoRunOverlay(
         uint64_t snowHostLayer = 0, snowLayer = 0, snowCell = 0;
         uint64_t snowArray = 0, snowPath = 0, snowImage = 0, snowCGImage = 0;
         uint64_t snowShape = 0, snowRender = 0, snowCellPath = 0;
-        uint64_t snowCellConfig = 0;
         BOOL snowOK = NO;
         if (host && offsetSnowText && offsetSnowCellConfig &&
             offsetSnowShape && offsetSnowRender &&
@@ -2773,17 +2772,9 @@ static BOOL RCDuoRunOverlay(
                 0, &snowCellPath, logger, error) && snowCellPath &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend,
-                snowConfigClass, "dictionaryWithContentsOfFile:", 1,
-                snowCellPath, 0, 0, 0, &snowCellConfig, logger, error) &&
-            snowCellConfig &&
-            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
-                exceptionPort, pending, pendingActive, objcMsgSend,
-                emitterCellClass, "emitterCell", 0, 0, 0, 0, 0, &snowCell,
-                logger, error) && snowCell &&
-            RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
-                exceptionPort, pending, pendingActive, objcMsgSend, snowCell,
-                "setValuesForKeysWithDictionary:", 1, snowCellConfig, 0, 0, 0,
-                NULL, logger, error) &&
+                keyedUnarchiverClass, "unarchiveObjectWithFile:", 1,
+                snowCellPath, 0, 0, 0, &snowCell, logger, error) &&
+            snowCell &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend, snowCell,
                 "setContents:", 1, snowCGImage, 0, 0, 0, NULL, logger, error) &&
