@@ -2466,6 +2466,14 @@ static BOOL RCDuoRunOverlay(
     RC_DUO_APPEND_TEXT(offsetSnowDelay5, "1.00");
     RC_DUO_APPEND_TEXT(offsetSnowDelay6, "0.25");
     RC_DUO_APPEND_TEXT(offsetSnowDelay7, "0.90");
+    RC_DUO_APPEND_TEXT(offsetSnowDelay8, "1.30");
+    RC_DUO_APPEND_TEXT(offsetSnowDelay9, "0.15");
+    RC_DUO_APPEND_TEXT(offsetSnowDelay10, "1.05");
+    RC_DUO_APPEND_TEXT(offsetSnowDelay11, "0.45");
+    RC_DUO_APPEND_TEXT(offsetSnowDelay12, "1.55");
+    RC_DUO_APPEND_TEXT(offsetSnowDelay13, "0.70");
+    RC_DUO_APPEND_TEXT(offsetSnowDelay14, "1.20");
+    RC_DUO_APPEND_TEXT(offsetSnowDelay15, "0.55");
     RC_DUO_APPEND_TEXT(offsetSnowScale, "3.0");
 
     size_t offsetSnowText = length;
@@ -3260,13 +3268,19 @@ static BOOL RCDuoRunOverlay(
                     0, 0, 0, NULL, logger, error)) setupOK = NO;
         }
         if (setupOK) {
-            static const int kSnowX[8] = {18, 71, 124, 178, 232, 286, 340, 368};
-            size_t kSnowDelayOffsets[8] = {
+            static const int kSnowX[16] = {
+                18, 67, 108, 145, 182, 219, 251, 286,
+                318, 349, 374, 39, 91, 166, 236, 302,
+            };
+            size_t kSnowDelayOffsets[16] = {
                 offsetSnowDelay0, offsetSnowDelay1, offsetSnowDelay2,
                 offsetSnowDelay3, offsetSnowDelay4, offsetSnowDelay5,
-                offsetSnowDelay6, offsetSnowDelay7,
+                offsetSnowDelay6, offsetSnowDelay7, offsetSnowDelay8,
+                offsetSnowDelay9, offsetSnowDelay10, offsetSnowDelay11,
+                offsetSnowDelay12, offsetSnowDelay13, offsetSnowDelay14,
+                offsetSnowDelay15,
             };
-            for (int column = 0; column < 8; ++column) {
+            for (int column = 0; column < 16; ++column) {
                 snowReplicator = 0;
                 xAnimation = 0;
                 snowParticle = 0;
@@ -3279,7 +3293,7 @@ static BOOL RCDuoRunOverlay(
                     !RCDuoRemoteMessage(signer, targetThread,
                         targetOriginalOptions, exceptionPort, pending,
                         pendingActive, objcMsgSend, snowReplicator,
-                        "setInstanceCount:", 1, 8, 0, 0, 0, NULL, logger,
+                        "setInstanceCount:", 1, 4, 0, 0, 0, NULL, logger,
                         error) ||
                     !RCDuoSetDoubleFromString(signer, targetThread,
                         targetOriginalOptions, exceptionPort, pending,
@@ -3376,7 +3390,7 @@ static BOOL RCDuoRunOverlay(
             }
         }
         RCLog(logger,
-            @"RC DUO OVERLAY snow replicator=0x%016llx layer=0x%016llx image=0x%016llx columns=8 ok=%d",
+            @"RC DUO OVERLAY snow replicator=0x%016llx layer=0x%016llx image=0x%016llx columns=16 ok=%d",
             snowReplicator, snowLayer, snowImage, setupOK ? 1 : 0);
     }
 

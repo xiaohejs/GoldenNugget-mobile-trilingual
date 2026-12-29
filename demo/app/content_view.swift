@@ -7,26 +7,26 @@ struct ContentView: View {
         case kaslr = 1
         case exploit = 2
         case find = 3
-        case remote = 4        // remotecall'ing... (1/3)
+        case remote = 4
         case done = 5
         case failed = 6
-        case remote2 = 7       // remotecall'ing... (2/3)
-        case remote3 = 8       // remotecall'ing... (3/3)
+        case remote2 = 7
+        case remote3 = 8
     }
 
     @State private var phase: Phase = .idle
 
-    private var title: String {
+    private var status: String {
         switch phase {
-        case .idle: return "do it"
-        case .failed: return "failed — reboot and try again"
-        case .kaslr: return "defeating kASLR..."
-        case .exploit: return "running exploit..."
-        case .find: return "finding SpringBoard..."
-        case .remote: return "remotecalling... (1/3)"
-        case .remote2: return "remotecalling... (2/3)"
-        case .remote3: return "remotecalling... (3/3)"
-        case .done: return "done!"
+        case .idle: return "READY"
+        case .failed: return "FAILED — REBOOT AND TRY AGAIN"
+        case .kaslr: return "DEFEATING KASLR..."
+        case .exploit: return "RUNNING EXPLOIT..."
+        case .find: return "FINDING SPRINGBOARD..."
+        case .remote: return "REMOTE CALL 1/3"
+        case .remote2: return "REMOTE CALL 2/3"
+        case .remote3: return "REMOTE CALL 3/3"
+        case .done: return "DONE"
         }
     }
 
@@ -34,23 +34,84 @@ struct ContentView: View {
         phase == .idle || phase == .done || phase == .failed
     }
 
-    private var isBlue: Bool {
-        phase == .idle || phase == .done
+    private var statusColor: Color {
+        switch phase {
+        case .failed: return .red
+        case .done: return .green
+        case .idle: return Color.white.opacity(0.65)
+        default: return Color.white.opacity(0.9)
+        }
     }
 
     var body: some View {
-        VStack {
-            Spacer()
-            Button(action: run) {
-                Text(title)
-                    .foregroundColor(isBlue ? .blue : .primary)
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            VStack(spacing: 14) {
+                Spacer()
+
+                HStack(spacing: 10) {
+                    Image(systemName: "snowflake")
+                        .font(.system(size: 28, weight: .semibold))
+                    Text("AIR SNOW")
+                        .font(.system(size: 34, weight: .heavy,
+                                      design: .rounded))
+                }
+                .foregroundStyle(.white)
+
+                Text("TERMINUS · TARGET OVERLAY")
+                    .font(.system(size: 10, weight: .semibold,
+                                  design: .monospaced))
+                    .tracking(1.8)
+                    .foregroundStyle(Color.white.opacity(0.38))
+
+                Spacer(minLength: 12)
+
+                Text(status)
+                    .font(.system(size: 13, weight: .semibold,
+                                  design: .monospaced))
+                    .foregroundStyle(statusColor)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+
+                if !isEnabled {
+                    ProgressView()
+                        .progressViewStyle(.circular)
+                        .tint(.white)
+                        .padding(.top, 2)
+                }
+
+                Button(action: run) {
+                    Text("GO IT")
+                        .font(.system(size: 22, weight: .heavy,
+                                      design: .rounded))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 18)
+                        .background(
+                            RoundedRectangle(cornerRadius: 18)
+                                .fill(isEnabled ? Color.white
+                                                : Color.white.opacity(0.12)))
+                        .foregroundStyle(isEnabled ? Color.black
+                                                   : Color.white.opacity(0.45))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 18)
+                                .stroke(Color.white.opacity(isEnabled ? 0 : 0.15),
+                                        lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .disabled(!isEnabled)
+                .padding(.horizontal, 26)
+
+                Text("iPhone18,4 · iOS 27.0.1")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(Color.white.opacity(0.28))
+                    .padding(.bottom, 8)
+
+                Spacer()
             }
-            .buttonStyle(.plain)
-            .disabled(!isEnabled)
-            Spacer()
         }
-        .navigationTitle("Demo")
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
+        .preferredColorScheme(.dark)
         .onAppear {
             if CommandLine.arguments.contains("--krw-self-test") {
                 phase = .kaslr
