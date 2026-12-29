@@ -1,0 +1,72 @@
+name: Build Air target baseline (unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'tmp-terminus-build-96'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build Demo (arm64e, unsigned)
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project demo/Demo.xcodeproj \
+            -target Demo \
+            -configuration Release \
+            -sdk iphoneos \
+            ARCHS=arm64e \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/build" \
+            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+          APP="$RUNNER_TEMP/build/Demo.app"
+          test -d "$APP"
+          file "$APP/Demo"
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/build/Demo.app"
+          rm -rf dist
+          mkdir -p dist/Payload
+          cp -R "$APP" dist/Payload/
+          cd dist
+          zip -qry AirTarget-unsigned.ipa Payload
+          cd ..
+          shasum -a 256 dist/AirTarget-unsigned.ipa | tee dist/AirTarget-unsigned.ipa.sha256
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Terminus-Demo-unsigned-ipa
+          path: |
+            dist/AirTarget-unsigned.ipa
+            dist/AirTarget-unsigned.ipa.sha256
+            ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: error
