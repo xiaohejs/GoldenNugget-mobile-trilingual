@@ -2724,6 +2724,13 @@ static BOOL RCDuoRunOverlay(
         uint64_t snowHostLayer = 0, snowLayer = 0, snowCell = 0;
         uint64_t snowArray = 0, snowPath = 0, snowImage = 0, snowCGImage = 0;
         uint64_t snowShape = 0, snowRender = 0, snowCellPath = 0;
+        uint64_t cfRetainFn = (uint64_t)(uintptr_t)dlsym(RTLD_DEFAULT,
+                                                         "CFRetain");
+        if (cfRetainFn &&
+            !RCDuoTranslateSharedCacheAddress(signer, cfRetainFn, YES,
+                &cfRetainFn, error, @"CFRetain")) {
+            cfRetainFn = 0;
+        }
         BOOL snowOK = NO;
         if (host && offsetSnowText && offsetSnowCellConfig &&
             offsetSnowShape && offsetSnowRender &&
@@ -2771,7 +2778,10 @@ static BOOL RCDuoRunOverlay(
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend, snowImage,
                 "CGImage", 0, 0, 0, 0, 0, &snowCGImage, logger, error) &&
-            snowCGImage &&
+            snowCGImage && cfRetainFn && (arguments[0] = snowCGImage, YES) &&
+            RCDuoRemoteDispatch(signer, targetThread, targetOriginalOptions,
+                exceptionPort, pending, pendingActive, cfRetainFn, arguments,
+                1, NULL, 0, NULL, logger, error, @"snow-cgimage-retain") &&
             RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
                 exceptionPort, pending, pendingActive, objcMsgSend, stringClass,
                 "stringWithUTF8String:", 1, buffer + offsetSnowCellConfig, 0, 0,
