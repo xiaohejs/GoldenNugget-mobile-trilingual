@@ -2,6 +2,9 @@ name: Build Cyanide 2.0.9 with full Simplified Chinese
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - tmp-cyanide-zh-build
 
 permissions:
   contents: read
