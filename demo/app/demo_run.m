@@ -69,27 +69,30 @@ void DemoPrepareSnowAssets(void)
     format.scale = 1.0;
     format.opaque = NO;
     UIGraphicsImageRenderer *renderer =
-        [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(63, 15)
+        [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(24, 24)
                                                format:format];
+    UIImage *flake = [UIImage systemImageNamed:@"snowflake"];
+    if (flake) {
+        flake = [flake imageWithTintColor:[UIColor whiteColor]
+                            renderingMode:UIImageRenderingModeAlwaysOriginal];
+    }
     UIImage *image = [renderer imageWithActions:^(
         UIGraphicsImageRendererContext *context) {
         (void)context;
-        NSShadow *shadow = [[NSShadow alloc] init];
-        shadow.shadowColor = [UIColor colorWithWhite:0.0 alpha:0.55];
-        shadow.shadowBlurRadius = 0.7;
-        shadow.shadowOffset = CGSizeMake(0.0, 0.35);
-        UIFont *font = [UIFont systemFontOfSize:8.4
-                                        weight:UIFontWeightBold];
+        if (flake) {
+            [flake drawInRect:CGRectMake(1, 1, 22, 22)];
+            return;
+        }
+        UIFont *font = [UIFont systemFontOfSize:20.0
+                                        weight:UIFontWeightSemibold];
         NSDictionary<NSAttributedStringKey, id> *attributes = @{
             NSFontAttributeName: font,
-            NSForegroundColorAttributeName:
-                [UIColor colorWithWhite:1.0 alpha:0.96],
-            NSShadowAttributeName: shadow,
+            NSForegroundColorAttributeName: [UIColor whiteColor],
         };
-        NSString *text = @"@xiaohejs";
+        NSString *text = @"\u2744";
         CGSize size = [text sizeWithAttributes:attributes];
-        [text drawAtPoint:CGPointMake((63.0 - size.width) / 2.0,
-                                      (15.0 - size.height) / 2.0)
+        [text drawAtPoint:CGPointMake((24.0 - size.width) / 2.0,
+                                      (24.0 - size.height) / 2.0)
            withAttributes:attributes];
     }];
     NSData *png = image ? UIImagePNGRepresentation(image) : nil;

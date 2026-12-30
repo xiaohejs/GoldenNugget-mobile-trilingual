@@ -3268,19 +3268,17 @@ static BOOL RCDuoRunOverlay(
                     0, 0, 0, NULL, logger, error)) setupOK = NO;
         }
         if (setupOK) {
-            static const int kSnowX[16] = {
-                18, 67, 108, 145, 182, 219, 251, 286,
-                318, 349, 374, 39, 91, 166, 236, 302,
+            static const int kSnowX[12] = {
+                22, 69, 112, 155, 198, 240,
+                282, 322, 357, 47, 136, 265,
             };
-            size_t kSnowDelayOffsets[16] = {
+            size_t kSnowDelayOffsets[12] = {
                 offsetSnowDelay0, offsetSnowDelay1, offsetSnowDelay2,
                 offsetSnowDelay3, offsetSnowDelay4, offsetSnowDelay5,
                 offsetSnowDelay6, offsetSnowDelay7, offsetSnowDelay8,
                 offsetSnowDelay9, offsetSnowDelay10, offsetSnowDelay11,
-                offsetSnowDelay12, offsetSnowDelay13, offsetSnowDelay14,
-                offsetSnowDelay15,
             };
-            for (int column = 0; column < 16; ++column) {
+            for (int column = 0; column < 12; ++column) {
                 snowReplicator = 0;
                 xAnimation = 0;
                 snowParticle = 0;
@@ -3293,7 +3291,7 @@ static BOOL RCDuoRunOverlay(
                     !RCDuoRemoteMessage(signer, targetThread,
                         targetOriginalOptions, exceptionPort, pending,
                         pendingActive, objcMsgSend, snowReplicator,
-                        "setInstanceCount:", 1, 4, 0, 0, 0, NULL, logger,
+                        "setInstanceCount:", 1, 3, 0, 0, 0, NULL, logger,
                         error) ||
                     !RCDuoSetDoubleFromString(signer, targetThread,
                         targetOriginalOptions, exceptionPort, pending,
@@ -3390,7 +3388,7 @@ static BOOL RCDuoRunOverlay(
             }
         }
         RCLog(logger,
-            @"RC DUO OVERLAY snow replicator=0x%016llx layer=0x%016llx image=0x%016llx columns=16 ok=%d",
+            @"RC DUO OVERLAY snow replicator=0x%016llx layer=0x%016llx image=0x%016llx columns=12 ok=%d",
             snowReplicator, snowLayer, snowImage, setupOK ? 1 : 0);
     }
 
