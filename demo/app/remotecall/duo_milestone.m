@@ -2474,6 +2474,22 @@ static BOOL RCDuoRunOverlay(
     RC_DUO_APPEND_TEXT(offsetSnowDelay13, "0.70");
     RC_DUO_APPEND_TEXT(offsetSnowDelay14, "1.20");
     RC_DUO_APPEND_TEXT(offsetSnowDelay15, "0.55");
+    RC_DUO_APPEND_TEXT(offsetSnowDelayBig0, "2.0");
+    RC_DUO_APPEND_TEXT(offsetSnowDelayBig1, "1.8");
+    RC_DUO_APPEND_TEXT(offsetSnowDelayBig2, "2.2");
+    RC_DUO_APPEND_TEXT(offsetSnowDelayBig3, "1.9");
+    RC_DUO_APPEND_TEXT(offsetSnowDelayBig4, "2.1");
+    RC_DUO_APPEND_TEXT(offsetSnowDelayBig5, "1.7");
+    RC_DUO_APPEND_TEXT(offsetSnowDelayBig6, "2.3");
+    RC_DUO_APPEND_TEXT(offsetSnowDelayBig7, "2.4");
+    RC_DUO_APPEND_TEXT(offsetSnowPhase0, "0");
+    RC_DUO_APPEND_TEXT(offsetSnowPhase1, "2.1");
+    RC_DUO_APPEND_TEXT(offsetSnowPhase2, "4.2");
+    RC_DUO_APPEND_TEXT(offsetSnowPhase3, "6.3");
+    RC_DUO_APPEND_TEXT(offsetSnowPhase4, "8.4");
+    RC_DUO_APPEND_TEXT(offsetSnowPhase5, "10.5");
+    RC_DUO_APPEND_TEXT(offsetSnowPhase6, "12.6");
+    RC_DUO_APPEND_TEXT(offsetSnowPhase7, "14.7");
     RC_DUO_APPEND_TEXT(offsetSnowScale, "3.0");
 
     size_t offsetSnowText = length;
@@ -3161,6 +3177,7 @@ static BOOL RCDuoRunOverlay(
         uint64_t snowWindowLayer = 0, snowPath = 0;
         uint64_t snowImage = 0, keyX = 0, keyY = 0, keyRot = 0;
         uint64_t yAnimation = 0, rotAnimation = 0, xAnimation = 0;
+        uint64_t columnYAnimation = 0;
         uint64_t fromY = 0, toY = 0, fromRot = 0, toRot = 0;
         uint64_t fromX = 0, toX = 0;
         uint64_t snowReplicator = 0, snowParticle = 0, snowLayer = 0;
@@ -3268,19 +3285,21 @@ static BOOL RCDuoRunOverlay(
                     0, 0, 0, NULL, logger, error)) setupOK = NO;
         }
         if (setupOK) {
-            static const int kSnowX[12] = {
-                22, 69, 112, 155, 198, 240,
-                282, 322, 357, 47, 136, 265,
+            static const int kSnowX[8] = {20, 74, 126, 176, 228, 278, 325, 366};
+            size_t kSnowDelayOffsets[8] = {
+                offsetSnowDelayBig0, offsetSnowDelayBig1, offsetSnowDelayBig2,
+                offsetSnowDelayBig3, offsetSnowDelayBig4, offsetSnowDelayBig5,
+                offsetSnowDelayBig6, offsetSnowDelayBig7,
             };
-            size_t kSnowDelayOffsets[12] = {
-                offsetSnowDelay0, offsetSnowDelay1, offsetSnowDelay2,
-                offsetSnowDelay3, offsetSnowDelay4, offsetSnowDelay5,
-                offsetSnowDelay6, offsetSnowDelay7, offsetSnowDelay8,
-                offsetSnowDelay9, offsetSnowDelay10, offsetSnowDelay11,
+            size_t kSnowPhaseOffsets[8] = {
+                offsetSnowPhase0, offsetSnowPhase1, offsetSnowPhase2,
+                offsetSnowPhase3, offsetSnowPhase4, offsetSnowPhase5,
+                offsetSnowPhase6, offsetSnowPhase7,
             };
-            for (int column = 0; column < 12; ++column) {
+            for (int column = 0; column < 8; ++column) {
                 snowReplicator = 0;
                 xAnimation = 0;
+                columnYAnimation = 0;
                 snowParticle = 0;
                 snowLayer = 0;
                 if (!RCDuoRemoteMessage(signer, targetThread,
@@ -3291,7 +3310,7 @@ static BOOL RCDuoRunOverlay(
                     !RCDuoRemoteMessage(signer, targetThread,
                         targetOriginalOptions, exceptionPort, pending,
                         pendingActive, objcMsgSend, snowReplicator,
-                        "setInstanceCount:", 1, 3, 0, 0, 0, NULL, logger,
+                        "setInstanceCount:", 1, 8, 0, 0, 0, NULL, logger,
                         error) ||
                     !RCDuoSetDoubleFromString(signer, targetThread,
                         targetOriginalOptions, exceptionPort, pending,
@@ -3359,9 +3378,46 @@ static BOOL RCDuoRunOverlay(
                         error) ||
                     !RCDuoRemoteMessage(signer, targetThread,
                         targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, animationClass,
+                        "animationWithKeyPath:", 1, keyY, 0, 0, 0,
+                        &columnYAnimation, logger, error) || !columnYAnimation ||
+                    !RCDuoRemoteMessage(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, columnYAnimation,
+                        "setFromValue:", 1, fromY, 0, 0, 0, NULL, logger,
+                        error) ||
+                    !RCDuoRemoteMessage(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, columnYAnimation,
+                        "setToValue:", 1, toY, 0, 0, 0, NULL, logger, error) ||
+                    !RCDuoSetDoubleFromString(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, atofFn,
+                        buffer + offsetSnowDurationPos, columnYAnimation,
+                        RCDuoSelector(signer, "setDuration:"), logger, error,
+                        @"snow-y-duration") ||
+                    !RCDuoSetDoubleFromString(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, atofFn,
+                        buffer + offsetSnowRepeat, columnYAnimation,
+                        RCDuoSelector(signer, "setRepeatDuration:"), logger,
+                        error, @"snow-y-repeat") ||
+                    !RCDuoSetDoubleFromString(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, atofFn,
+                        buffer + kSnowPhaseOffsets[column], columnYAnimation,
+                        RCDuoSelector(signer, "setTimeOffset:"), logger, error,
+                        @"snow-y-phase") ||
+                    !RCDuoRemoteMessage(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
+                        pendingActive, objcMsgSend, columnYAnimation,
+                        "setTimingFunction:", 1, timing, 0, 0, 0, NULL, logger,
+                        error) ||
+                    !RCDuoRemoteMessage(signer, targetThread,
+                        targetOriginalOptions, exceptionPort, pending,
                         pendingActive, objcMsgSend, snowLayer,
-                        "addAnimation:forKey:", 2, yAnimation, keyY, 0, 0, NULL,
-                        logger, error) ||
+                        "addAnimation:forKey:", 2, columnYAnimation, keyY, 0, 0,
+                        NULL, logger, error) ||
                     !RCDuoRemoteMessage(signer, targetThread,
                         targetOriginalOptions, exceptionPort, pending,
                         pendingActive, objcMsgSend, snowLayer,
@@ -3388,7 +3444,7 @@ static BOOL RCDuoRunOverlay(
             }
         }
         RCLog(logger,
-            @"RC DUO OVERLAY snow replicator=0x%016llx layer=0x%016llx image=0x%016llx columns=12 ok=%d",
+            @"RC DUO OVERLAY snow replicator=0x%016llx layer=0x%016llx image=0x%016llx columns=8 ok=%d",
             snowReplicator, snowLayer, snowImage, setupOK ? 1 : 0);
     }
 
