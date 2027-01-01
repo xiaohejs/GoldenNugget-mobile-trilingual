@@ -18,30 +18,32 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - Cyanide Terminus / iOS 27.0–27.2.1
   - This is a JavaScript layout subset, not jinsb's native Atria tweak.
 - **Atria Welcome Label** (`xiaohejs.atria-welcome-label`)
-  - Safe prototype 2.1.3, off by default
+  - Safe prototype 2.1.4, off by default
   - **No** layout/provider/inset changes and **no** weather image
-  - User X/Y position sliders (relative to safe-area top) and color picker
+  - Window/root-view overlay so Home Screen widgets cannot cover it
+  - User X/Y position sliders (relative to root safe-area top) and color picker
   - Tap-to-edit; 2-second visibility/save timer only
   - Withdrawn experimental builds 1.0.5–1.0.8 remain under `experiments/` and are
     not part of `repotweaks.json`
 
 The earlier layout-mutating builds were withdrawn after reports of lock-screen
 lag/freezing and incorrect placement. If an old override is installed, refresh
-the source, remove/uninstall it, and respring before enabling 2.1.3.
+the source, remove/uninstall it, and respring before enabling 2.1.4.
 
 ### Safe prototype parameters
 
 - `atriaWelcomeEnabled` — default `false`
 - `atriaWelcomeText` — default `%GREETING%, user`
-- `atriaWelcomeHorizontal` — default `16`; leading offset from page left (0–300). Renamed so the default applies to existing installs.
-- `atriaWelcomeVertical` — default `20`; top offset from safe-area top (0–400). Renamed so the new default applies to existing installs.
+- `atriaWelcomeHorizontal` — default `16`; leading offset from the window root's left (0–300). Renamed so the default applies to existing installs.
+- `atriaWelcomeVertical` — default `20`; top offset from the window root's safe-area top (0–400). Renamed so the new default applies to existing installs.
 - `atriaWelcomeColor` — default `#FFFFFF`; text color (#RRGGBB or #RRGGBBAA)
 
-The label is positioned at (page left + X, safe-area top + Y) using Auto Layout
-constraint constants, rather than reserving Atria's 60pt grid space. `%TEMPERATURE%`
-and `%LOCATION%` become `--` and `Unknown`. There is no weather image. Cyanide
-must stay alive for the 2-second visibility/save timer; a respring removes the
-label and it returns when the tweak runs again.
+The label is added to the SpringBoard window's root view and positioned at
+(root left + X, root safe-area top + Y) using Auto Layout constraint constants,
+rather than reserving Atria's 60pt grid space. `%TEMPERATURE%` and `%LOCATION%`
+become `--` and `Unknown`. There is no weather image. Cyanide must stay alive for
+the 2-second visibility/save timer; a respring removes the label and it returns
+when the tweak runs again.
 
 ## Repository layout
 

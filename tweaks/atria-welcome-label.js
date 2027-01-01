@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.atria-welcome-label
 // @repo-name Atria Welcome Label
 // @repo-description Safe JS welcome label prototype for Cyanide Terminus. No layout changes, no weather image. Off by default.
-// @repo-version 2.1.3
+// @repo-version 2.1.4
 // @repo-author @xiaohejs
 // @repo-symbol textformat
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote Safe JS prototype: default X 16 / Y 20, custom X/Y/color/text, 2s visibility/save timer, no layout changes.
+// @repo-compatibilityNote Safe JS prototype: window-level overlay (above widgets), default X 16 / Y 20, custom X/Y/color/text, no layout changes.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | atriaWelcomeEnabled | Show editable welcome label | false
@@ -18,11 +18,12 @@
 // Safe Atria-style Home Screen welcome label prototype.
 //
 // Deliberately does NOT modify SBIconListView layout configuration, layout
-// providers, icon grid insets, or widget placement. The label is positioned by
-// user-controlled X/Y sliders (relative to the page's safe-area top) and uses a
+// providers, icon grid insets, or widget placement. The label is added at the
+// window/root-view level so widgets cannot cover it, and is positioned by
+// user-controlled X/Y sliders (relative to the root view's safe-area top) with a
 // user-controlled text color. There is no weather image. The timer is only 2
 // seconds and handles lock/page visibility plus saving edited text; it does not
-// bring the view to the front or change any layout.
+// change any layout.
 
 (() => {
   const TAG = "[AtriaWelcome]";
@@ -65,9 +66,24 @@
     return;
   }
 
-  function removeExistingLabel() {
-    if (!responds(page, "subviews")) return;
-    const subviews = msgMain(page, "subviews");
+  let window = 0;
+  if (responds(page, "window")) {
+    window = msgMain(page, "window");
+  }
+  let windowRoot = 0;
+  if (!isNil(window) && responds(window, "rootViewController")) {
+    const rootViewController = msgMain(window, "rootViewController");
+    if (!isNil(rootViewController) && responds(rootViewController, "view")) {
+      windowRoot = msgMain(rootViewController, "view");
+    }
+  }
+  const labelParent = isNil(windowRoot)
+    ? (isNil(window) ? page : window)
+    : windowRoot;
+
+  function removeLabelFrom(container) {
+    if (!responds(container, "subviews")) return;
+    const subviews = msgMain(container, "subviews");
     if (isNil(subviews) || !responds(subviews, "count")) return;
     const count = Math.max(0, Math.min(256,
       toInt(msgMain(subviews, "count"))));
@@ -77,6 +93,14 @@
       if (toInt(msgMain(view, "tag")) === TAG_VALUE) {
         msgMain(view, "removeFromSuperview");
       }
+    }
+  }
+
+  function removeExistingLabel() {
+    removeLabelFrom(page);
+    if (!isNil(window)) removeLabelFrom(window);
+    if (labelParent !== page && labelParent !== window) {
+      removeLabelFrom(labelParent);
     }
   }
 
@@ -196,30 +220,30 @@
   msgMain(field, "setTranslatesAutoresizingMaskIntoConstraints:", 0);
   msgMain(field, "addTarget:action:forControlEvents:", field,
           r_sel("resignFirstResponder"), 0x80000);
-  msgMain(page, "addSubview:", field);
+  msgMain(labelParent, "addSubview:", field);
 
   function placeAtX() {
-    if (!responds(page, "leadingAnchor") ||
+    if (!responds(labelParent, "leadingAnchor") ||
         !responds(field, "leadingAnchor")) {
       return false;
     }
-    const pageLeading = msgMain(page, "leadingAnchor");
+    const parentLeading = msgMain(labelParent, "leadingAnchor");
     const fieldLeading = msgMain(field, "leadingAnchor");
-    if (isNil(pageLeading) || isNil(fieldLeading)) return false;
+    if (isNil(parentLeading) || isNil(fieldLeading)) return false;
     const constraint = msgMain(fieldLeading,
-      "constraintEqualToAnchor:", pageLeading);
+      "constraintEqualToAnchor:", parentLeading);
     if (isNil(constraint)) return false;
     setConstraintConstant(constraint, posX);
-    msgMain(page, "addConstraint:", constraint);
+    msgMain(labelParent, "addConstraint:", constraint);
     return true;
   }
 
   function placeAtSafeTop() {
-    if (!responds(page, "safeAreaLayoutGuide") ||
+    if (!responds(labelParent, "safeAreaLayoutGuide") ||
         !responds(field, "topAnchor")) {
       return false;
     }
-    const safeArea = msgMain(page, "safeAreaLayoutGuide");
+    const safeArea = msgMain(labelParent, "safeAreaLayoutGuide");
     if (isNil(safeArea) || !responds(safeArea, "topAnchor")) return false;
     const fieldTop = msgMain(field, "topAnchor");
     const safeTop = msgMain(safeArea, "topAnchor");
@@ -227,7 +251,7 @@
     const constraint = msgMain(fieldTop, "constraintEqualToAnchor:", safeTop);
     if (isNil(constraint)) return false;
     setConstraintConstant(constraint, posY);
-    msgMain(page, "addConstraint:", constraint);
+    msgMain(labelParent, "addConstraint:", constraint);
     return true;
   }
 
@@ -241,7 +265,9 @@
       const horizontal = msgMain(constraintClass,
         "constraintsWithVisualFormat:options:metrics:views:",
         formatH, 0, 0, xViews);
-      if (!isNil(horizontal)) msgMain(page, "addConstraints:", horizontal);
+      if (!isNil(horizontal)) {
+        msgMain(labelParent, "addConstraints:", horizontal);
+      }
     }
   }
 
@@ -255,10 +281,12 @@
       const vertical = msgMain(constraintClass,
         "constraintsWithVisualFormat:options:metrics:views:",
         formatV, 0, 0, fallbackViews);
-      if (!isNil(vertical)) msgMain(page, "addConstraints:", vertical);
+      if (!isNil(vertical)) {
+        msgMain(labelParent, "addConstraints:", vertical);
+      }
     }
   }
-  msgMain(page, "bringSubviewToFront:", field);
+  msgMain(labelParent, "bringSubviewToFront:", field);
 
   function syncVisibility() {
     let hidden = 0;
@@ -301,5 +329,7 @@
   }, 2000);
 
   log(TAG + " safe prototype: active; x=" + posX + " y=" + posY +
+    " parent=" + (isNil(windowRoot) ? (isNil(window) ? "page" : "window")
+      : "window-root") +
     " safeY=" + safePlaced + " timer=2000ms; no layout changes");
 })();
