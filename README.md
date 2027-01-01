@@ -25,7 +25,7 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - Tap-to-edit; 2-second visibility/save timer only
   - Withdrawn experimental builds 1.0.5–1.0.8 remain under `experiments/` and are
     not part of `repotweaks.json`
-- **Cyanide Status HUD** (`xiaohejs.status-hud`) 1.0.5
+- **Cyanide Status HUD** (`xiaohejs.status-hud`) 1.0.6
   - One JS, always-on-top status overlay; off by default
   - CPU, RAM, network and optional battery temperature
   - FPS measured with a SpringBoard `CADisplayLink`
@@ -74,8 +74,9 @@ its label updating, so there is only one visible HUD.
 The built-in StatBar must be enabled in Cyanide and configured to show CPU and
 network for those values to appear. On iOS 27, Beta 11 retires the built-in
 StatBar, NSBar and NiceBar Lite, so CPU/RAM/network will show `--` there; FPS
-still works. A CADisplayLink installed in SpringBoard counts real display
-frame callbacks for FPS, so 120Hz can be shown on ProMotion devices.
+still works. A retained CADisplayLink installed in SpringBoard appends each
+callback to an NSMutableArray; the JS timer reads and clears that count once
+per second, so 120Hz can be shown on ProMotion devices.
 
 The HUD's FPS display link is not paused or gated by screen state; it continues
 while SpringBoard is running and is reset with the FPS counter per tick.

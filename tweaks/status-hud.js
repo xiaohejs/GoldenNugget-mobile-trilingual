@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.status-hud
 // @repo-name Cyanide Status HUD
 // @repo-description Always-on-top CPU/RAM/network/FPS HUD. CPU/RAM/network read from Cyanide's built-in StatBar; FPS measured in SpringBoard.
-// @repo-version 1.0.5
+// @repo-version 1.0.6
 // @repo-author @xiaohejs
 // @repo-symbol speedometer
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides the label with alpha 0). FPS uses a SpringBoard CADisplayLink. Position uses nine selectable switches.
+// @repo-compatibilityNote One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides the label with alpha 0). FPS uses a SpringBoard CADisplayLink with an NSMutableArray frame counter. Position uses nine selectable switches.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | hudEnabled | Show status HUD | false
@@ -43,9 +43,9 @@
 //   window list), and renders its own compact always-on-top UIWindow with
 //   placement, colors and toggles.
 // - FPS is measured independently with a real CADisplayLink installed in
-//   SpringBoard. Its target is an NSCountedSet; each frame adds the display-link
-//   object, and the JS timer reads countForObject: once per second. This counts
-//   actual SpringBoard display-link callbacks, including 120Hz ProMotion.
+//   SpringBoard. Its target is an NSMutableArray; each frame appends the
+//   display-link object, and the JS timer reads count once per second. This
+//   counts actual SpringBoard display-link callbacks, including 120Hz ProMotion.
 //
 // No SpringBoard tweak, hook, layout, icon or widget mutation is performed.
 
@@ -467,17 +467,20 @@
   let fpsSet = 0;
   let lastFpsTime = Date.now();
   if (showFps) {
-    const countedSetClass = r_class("NSCountedSet");
+    const frameArrayClass = r_class("NSMutableArray");
     const displayLinkClass = r_class("CADisplayLink");
     const runLoopClass = r_class("NSRunLoop");
-    if (!isNil(countedSetClass) && !isNil(displayLinkClass)) {
-      const setAlloc = msgMain(countedSetClass, "alloc");
+    if (!isNil(frameArrayClass) && !isNil(displayLinkClass)) {
+      const setAlloc = msgMain(frameArrayClass, "alloc");
       fpsSet = msgMain(setAlloc, "init");
       if (!isNil(fpsSet)) {
         fpsLink = msgMain(displayLinkClass,
           "displayLinkWithTarget:selector:",
           fpsSet, r_sel("addObject:"));
         if (!isNil(fpsLink)) {
+          // Keep the display link alive independently of the run loop's
+          // internal retention; the meta identifier lets a reload invalidate it.
+          msgMain(fpsLink, "retain");
           if (responds(fpsLink, "setPreferredFramesPerSecond:")) {
             msgMain(fpsLink, "setPreferredFramesPerSecond:", 120);
           }
@@ -573,13 +576,17 @@
 
   function readFps() {
     if (isNil(fpsLink) || isNil(fpsSet) ||
-        !responds(fpsSet, "countForObject:")) {
+        !responds(fpsSet, "count")) {
       return;
+    }
+    // Do not let an old screen-off pause state survive a script reload.
+    if (responds(fpsLink, "setPaused:")) {
+      msgMain(fpsLink, "setPaused:", 0);
     }
     const now = Date.now();
     const elapsed = (now - lastFpsTime) / 1000;
     if (elapsed <= 0.2) return;
-    const count = toInt(msgMain(fpsSet, "countForObject:", fpsLink));
+    const count = toInt(msgMain(fpsSet, "count"));
     msgMain(fpsSet, "removeAllObjects");
     lastFpsTime = now;
     fps = count / elapsed;

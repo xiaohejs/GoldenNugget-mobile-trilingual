@@ -32,12 +32,12 @@
       "id": "xiaohejs.status-hud",
       "name": "Cyanide Status HUD",
       "description": "Always-on-top CPU/RAM/network/FPS HUD. CPU/RAM/network read from Cyanide's built-in StatBar; FPS measured in SpringBoard.",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "author": "@xiaohejs",
       "symbol": "speedometer",
       "minIOS": "27.0",
       "maxIOS": "27.2.1",
-      "compatibilityNote": "One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides the label with alpha 0). FPS uses a SpringBoard CADisplayLink. Position uses nine selectable switches.",
+      "compatibilityNote": "One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides the label with alpha 0). FPS uses a SpringBoard CADisplayLink with an NSMutableArray frame counter. Position uses nine selectable switches.",
       "unsupportedMessage": "Requires Cyanide Terminus on iOS 27.0-27.2.1.",
       "scriptURL": "https://raw.githubusercontent.com/xiaohejs/GoldenNugget-mobile-trilingual/refs/heads/cyanide-repotweaks/tweaks/status-hud.js"
     }
