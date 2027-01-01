@@ -25,6 +25,14 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - Tap-to-edit; 2-second visibility/save timer only
   - Withdrawn experimental builds 1.0.5–1.0.8 remain under `experiments/` and are
     not part of `repotweaks.json`
+- **Cyanide Status HUD** (`xiaohejs.status-hud`)
+  - One JS, always-on-top status overlay; off by default
+  - CPU, RAM, network and optional battery temperature
+  - FPS measured with a SpringBoard `CADisplayLink`
+  - X/Y position sliders, text/background colors, per-item toggles
+  - CPU/RAM/network data requires Cyanide's built-in StatBar to be enabled;
+    the HUD reads its label and hides the native window visually
+  - No layout, icon, widget or provider changes
 
 The earlier layout-mutating builds were withdrawn after reports of lock-screen
 lag/freezing and incorrect placement. If an old override is installed, refresh
@@ -47,6 +55,42 @@ and `Unknown`. There is no weather image. Cyanide must stay alive for the
 2-second visibility/save timer; a respring removes the label and it returns when
 the tweak runs again.
 
+## Status HUD data source
+
+Beta 11's built-in StatBar computes CPU, free RAM, network speed and battery
+temperature in app-side native code (`host_statistics`, `host_statistics64`,
+`getifaddrs`, IOKit). The QuickLoader/RepoTweaks JS context only exposes
+`r_msg2` / `r_msg2_main` / `r_class` / `r_sel` / `r_responds` / `r_nsstr` and
+timers; it does not expose `dlsym`, raw memory or a C-call API. Those native
+functions therefore cannot be called directly from a JS tweak.
+
+The Status HUD reads the built-in StatBar's result from its SpringBoard label
+(tag `99421`), parses the CPU/RAM/network/temperature values, and renders its
+own dedicated high-level `UIWindow`. When `hudHideNative` is enabled it sets the
+native window's alpha to 0 while keeping its label updating, so there is only
+one visible HUD.
+
+The built-in StatBar must be enabled in Cyanide and configured to show CPU and
+network for those values to appear. If it is off, CPU/RAM/network show `--`;
+FPS still works. A CADisplayLink installed in SpringBoard counts real display
+frame callbacks for FPS, so 120Hz can be shown on ProMotion devices.
+
+### Status HUD parameters
+
+- `hudEnabled` — default `false`; whole overlay
+- `hudShowCpu`, `hudShowRam`, `hudShowNet`, `hudShowFps` — default `true`
+- `hudShowTemp` — default `false`
+- `hudUseNative` — default `true`; read native StatBar metrics
+- `hudHideNative` — default `true`; hide native StatBar visually
+- `hudX` — default `16`; horizontal position (0–800)
+- `hudY` — default `0`; vertical offset from the root safe-area top (0–1000)
+- `hudTextColor` — default `#FFFFFF`
+- `hudBackground` — default `#000000A0`
+
+This HUD uses sliders for position; there is no drag gesture. Changing HUD
+settings or disabling it should be followed by a respring if the built-in
+StatBar needs its native window alpha restored.
+
 ## Repository layout
 
 ```text
@@ -57,7 +101,8 @@ the tweak runs again.
 │   └── build_source.py             scans tweaks/*.js and metadata
 ├── tweaks/
 │   ├── atria-home-layout.js
-│   └── atria-welcome-label.js
+│   ├── atria-welcome-label.js
+│   └── status-hud.js
 └── .github/workflows/build-source.yml
 ```
 

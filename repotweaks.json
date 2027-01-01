@@ -27,6 +27,19 @@
       "compatibilityNote": "Safe JS prototype: page-only label above widgets via layer zPosition, default X 16 / Y -10 (10pt up bias), custom X/Y/color/text, no layout changes.",
       "unsupportedMessage": "Requires Cyanide Terminus on iOS 27.0-27.2.1.",
       "scriptURL": "https://raw.githubusercontent.com/xiaohejs/GoldenNugget-mobile-trilingual/refs/heads/cyanide-repotweaks/tweaks/atria-welcome-label.js"
+    },
+    {
+      "id": "xiaohejs.status-hud",
+      "name": "Cyanide Status HUD",
+      "description": "Always-on-top CPU/RAM/network/FPS HUD. CPU/RAM/network read from Cyanide's built-in StatBar; FPS measured in SpringBoard.",
+      "version": "1.0.0",
+      "author": "@xiaohejs",
+      "symbol": "speedometer",
+      "minIOS": "27.0",
+      "maxIOS": "27.2.1",
+      "compatibilityNote": "One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides it visually). FPS uses a SpringBoard CADisplayLink.",
+      "unsupportedMessage": "Requires Cyanide Terminus on iOS 27.0-27.2.1.",
+      "scriptURL": "https://raw.githubusercontent.com/xiaohejs/GoldenNugget-mobile-trilingual/refs/heads/cyanide-repotweaks/tweaks/status-hud.js"
     }
   ]
 }
