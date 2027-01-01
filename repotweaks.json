@@ -19,12 +19,12 @@
       "id": "xiaohejs.atria-welcome-label",
       "name": "Atria Welcome Label",
       "description": "Safe JS welcome label prototype for Cyanide Terminus. No layout changes, no weather image. Off by default.",
-      "version": "2.1.6",
+      "version": "2.1.7",
       "author": "@xiaohejs",
       "symbol": "textformat",
       "minIOS": "27.0",
       "maxIOS": "27.2.1",
-      "compatibilityNote": "Safe JS prototype: page-only label above widgets via layer zPosition, default X 16 / Y 0, custom X/Y/color/text, no layout changes.",
+      "compatibilityNote": "Safe JS prototype: page-only label above widgets via layer zPosition, default X 16 / Y -10 (10pt up bias), custom X/Y/color/text, no layout changes.",
       "unsupportedMessage": "Requires Cyanide Terminus on iOS 27.0-27.2.1.",
       "scriptURL": "https://raw.githubusercontent.com/xiaohejs/GoldenNugget-mobile-trilingual/refs/heads/cyanide-repotweaks/tweaks/atria-welcome-label.js"
     }

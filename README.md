@@ -18,7 +18,7 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - Cyanide Terminus / iOS 27.0–27.2.1
   - This is a JavaScript layout subset, not jinsb's native Atria tweak.
 - **Atria Welcome Label** (`xiaohejs.atria-welcome-label`)
-  - Safe prototype 2.1.6, off by default
+  - Safe prototype 2.1.7, off by default
   - **No** layout/provider/inset changes and **no** weather image
   - First-page-only label with layer zPosition raised above widget layers
   - User X/Y position sliders (relative to page safe-area top) and color picker
@@ -28,14 +28,14 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
 
 The earlier layout-mutating builds were withdrawn after reports of lock-screen
 lag/freezing and incorrect placement. If an old override is installed, refresh
-the source, remove/uninstall it, and respring before enabling 2.1.6.
+the source, remove/uninstall it, and respring before enabling 2.1.7.
 
 ### Safe prototype parameters
 
 - `atriaWelcomeEnabled` — default `false`
 - `atriaWelcomeText` — default `%GREETING%, user`
 - `atriaWelcomeHorizontal` — default `16`; leading offset from the page's left (0–300). Renamed so the default applies to existing installs.
-- `atriaWelcomeTopInset` — default `0`; top offset from the page's safe-area top (0–400). Renamed so the new default applies to existing installs.
+- `atriaWelcomeTopInset` — default `0`; slider range 0–400, with a fixed upward bias of 10pt in the script (effective default Y = -10). Renamed so the new default applies to existing installs.
 - `atriaWelcomeColor` — default `#FFFFFF`; text color (#RRGGBB or #RRGGBBAA)
 
 The label is added to the first Home Screen page only and positioned at (page
