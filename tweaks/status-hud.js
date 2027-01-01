@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.status-hud
 // @repo-name Cyanide Status HUD
 // @repo-description Always-on-top CPU/RAM/network/FPS HUD. CPU/RAM/network read from Cyanide's built-in StatBar; FPS measured in SpringBoard.
-// @repo-version 1.0.1
+// @repo-version 1.0.2
 // @repo-author @xiaohejs
 // @repo-symbol speedometer
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides it visually). FPS uses a SpringBoard CADisplayLink that pauses while the screen is off/locked.
+// @repo-compatibilityNote One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides it visually). FPS uses a SpringBoard CADisplayLink that pauses while the screen is off/locked. Position uses a 0-8 preset slider.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | hudEnabled | Show status HUD | false
@@ -17,8 +17,7 @@
 // @param: switch | hudShowTemp | Show battery temperature | false
 // @param: switch | hudUseNative | Read metrics from built-in StatBar | true
 // @param: switch | hudHideNative | Hide built-in StatBar while HUD runs | true
-// @param: slider | hudX | Horizontal position | 16 | 0-800
-// @param: slider | hudY | Vertical position | 0 | 0-1000
+// @param: slider | hudPlacement | Position (0左上 1上中 2右上 3左中 4居中 5右中 6左下 7下中 8右下) | 0 | 0-8
 // @param: color | hudTextColor | Text color | #FFFFFF
 // @param: color | hudBackground | Background color | #000000A0
 
@@ -147,10 +146,9 @@
     ? true : !!hudUseNative;
   const hideNative = typeof hudHideNative === "undefined"
     ? true : !!hudHideNative;
-  let posX = readNumber(typeof hudX === "undefined" ? 16 : hudX, 16);
-  let posY = readNumber(typeof hudY === "undefined" ? 0 : hudY, 0);
-  posX = clamp(Math.round(posX), 0, 800);
-  posY = clamp(Math.round(posY), 0, 1000);
+  let placement = readNumber(
+    typeof hudPlacement === "undefined" ? 0 : hudPlacement, 0);
+  placement = clamp(Math.round(placement), 0, 8);
   const textColorSetting = typeof hudTextColor === "undefined"
     ? "#FFFFFF" : hudTextColor;
   const backgroundSetting = typeof hudBackground === "undefined"
@@ -395,21 +393,47 @@
     return true;
   }
 
-  const rootLeading = responds(rootView, "leadingAnchor")
-    ? msgMain(rootView, "leadingAnchor") : 0;
-  addAnchorConstraint(rootView, label, "leadingAnchor", rootLeading, posX);
-
-  let safeTop = 0;
+  let safeGuide = 0;
   if (responds(rootView, "safeAreaLayoutGuide")) {
-    const safeArea = msgMain(rootView, "safeAreaLayoutGuide");
-    if (!isNil(safeArea) && responds(safeArea, "topAnchor")) {
-      safeTop = msgMain(safeArea, "topAnchor");
-    }
+    safeGuide = msgMain(rootView, "safeAreaLayoutGuide");
   }
-  if (isNil(safeTop) && responds(rootView, "topAnchor")) {
-    safeTop = msgMain(rootView, "topAnchor");
+  function anchorOf(container, anchorName) {
+    if (isNil(container) || !responds(container, anchorName)) return 0;
+    return msgMain(container, anchorName);
   }
-  addAnchorConstraint(rootView, label, "topAnchor", safeTop, posY);
+
+  const parentLeading = anchorOf(safeGuide, "leadingAnchor") ||
+    anchorOf(rootView, "leadingAnchor");
+  const parentTrailing = anchorOf(safeGuide, "trailingAnchor") ||
+    anchorOf(rootView, "trailingAnchor");
+  const parentTop = anchorOf(safeGuide, "topAnchor") ||
+    anchorOf(rootView, "topAnchor");
+  const parentBottom = anchorOf(safeGuide, "bottomAnchor") ||
+    anchorOf(rootView, "bottomAnchor");
+  const parentCenterX = anchorOf(rootView, "centerXAnchor");
+  const parentCenterY = anchorOf(rootView, "centerYAnchor");
+
+  const horizontalMode = placement % 3;
+  if (horizontalMode === 0) {
+    addAnchorConstraint(rootView, label, "leadingAnchor",
+      parentLeading, 16);
+  } else if (horizontalMode === 1) {
+    addAnchorConstraint(rootView, label, "centerXAnchor",
+      parentCenterX, 0);
+  } else {
+    addAnchorConstraint(rootView, label, "trailingAnchor",
+      parentTrailing, -16);
+  }
+
+  if (placement < 3) {
+    addAnchorConstraint(rootView, label, "topAnchor", parentTop, 0);
+  } else if (placement < 6) {
+    addAnchorConstraint(rootView, label, "centerYAnchor",
+      parentCenterY, 0);
+  } else {
+    addAnchorConstraint(rootView, label, "bottomAnchor",
+      parentBottom, -16);
+  }
 
   const labelLayer = responds(label, "layer") ? msgMain(label, "layer") : 0;
   if (!isNil(labelLayer)) {
@@ -629,7 +653,7 @@
     updateLabelText();
   }, 1000);
 
-  log(TAG + " active; x=" + posX + " y=" + posY +
+  log(TAG + " active; placement=" + placement +
     " native=" + useNative + " hideNative=" + hideNative +
     " fpsLink=" + (isNil(fpsLink) ? 0 : 1) +
     " timer=1000ms");

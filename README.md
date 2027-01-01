@@ -29,7 +29,7 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - One JS, always-on-top status overlay; off by default
   - CPU, RAM, network and optional battery temperature
   - FPS measured with a SpringBoard `CADisplayLink`
-  - X/Y position sliders, text/background colors, per-item toggles
+  - Nine-corner position preset slider, text/background colors, per-item toggles
   - CPU/RAM/network data requires Cyanide's built-in StatBar to be enabled;
     the HUD reads its label and hides the native window visually
   - Pauses RemoteCall reads and the FPS display link while the screen is off;
@@ -94,14 +94,17 @@ window is still on screen.
 - `hudShowTemp` — default `false`
 - `hudUseNative` — default `true`; read native StatBar metrics
 - `hudHideNative` — default `true`; hide native StatBar visually
-- `hudX` — default `16`; horizontal position (0–800)
-- `hudY` — default `0`; vertical offset from the root safe-area top (0–1000)
+- `hudPlacement` — default `0`; 0–8 preset:
+  - `0` 左上角, `1` 上中, `2` 右上角
+  - `3` 左中, `4` 居中, `5` 右中
+  - `6` 左下角, `7` 下中, `8` 右下角
 - `hudTextColor` — default `#FFFFFF`
 - `hudBackground` — default `#000000A0`
 
-This HUD uses sliders for position; there is no drag gesture. Changing HUD
-settings or disabling it should be followed by a respring if the built-in
-StatBar needs its native window alpha restored.
+Cyanide's settings UI only supports switch/slider/text/color rows, so the nine
+screen positions are selected with the `hudPlacement` 0–8 slider; there is no
+drag gesture. Changing HUD settings or disabling it should be followed by a
+respring if the built-in StatBar needs its native window alpha restored.
 
 ## Repository layout
 
