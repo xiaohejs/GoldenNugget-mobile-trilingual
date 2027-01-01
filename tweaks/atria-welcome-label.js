@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.atria-welcome-label
 // @repo-name Atria Welcome Label
 // @repo-description Editable Home Screen welcome label for Cyanide Terminus. JS approximation; off by default.
-// @repo-version 1.0.2
+// @repo-version 1.0.3
 // @repo-author @xiaohejs
 // @repo-symbol textformat
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote JS welcome label; hides on lock screen, stays above widgets, can show a weather icon.
+// @repo-compatibilityNote JS welcome label; reserves 60pt top space, hides on lock screen, can show a weather icon.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | atriaWelcomeEnabled | Show editable welcome label | false
@@ -20,8 +20,10 @@
 // a UITextField to the first Home Screen page, lets the user tap and edit the
 // text, and saves changes to SpringBoard's NSUserDefaults while Cyanide is
 // running. It can also try to show the Weather conditions image as a left
-// view. It does not include Atria's native temperature/location replacement
-// or the native Atria editor.
+// view. Like native Atria, it tries to reserve 60pt of top layout space using
+// SBIconListView.additionalLayoutInsets (set through KVC with an NSValue) so
+// the label sits above widgets. It does not include Atria's native
+// temperature/location replacement or the native Atria editor.
 //
 // Default is OFF. `atriaWelcomeText` is used until the text is edited on the
 // Home Screen. After that, the edited value is stored under
@@ -72,24 +74,66 @@
     return;
   }
 
+  // 60pt is the same page-label reservation native Atria adds in
+  // MainLayout.xm (`if (showPageLabel) topInset += 60;`). QuickLoader's
+  // r_msg2 cannot pass UIEdgeInsets, so build an NSValue from bytes and set
+  // SBIconListView.additionalLayoutInsets through KVC instead.
+  const TOP60_INSETS_B64 = "AAAAAAAATkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+  const ZERO_INSETS_B64 = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+  const dataClass = r_class("NSData");
+  const valueClass = r_class("NSValue");
+
+  function setAdditionalTopInset(top) {
+    if (isNil(dataClass) || isNil(valueClass) ||
+        !responds(page, "setAdditionalLayoutInsets:")) {
+      return false;
+    }
+    const base64 = top === 0 ? ZERO_INSETS_B64 : TOP60_INSETS_B64;
+    const encoded = r_nsstr(base64);
+    const data = msgMain(dataClass, "dataWithBase64EncodedString:options:",
+      encoded, 0);
+    if (isNil(data)) return false;
+    const bytes = msgMain(data, "bytes");
+    const typeString = r_nsstr("{UIEdgeInsets=dddd}");
+    const type = msgMain(typeString, "UTF8String");
+    if (isNil(bytes) || isNil(type)) return false;
+    const value = msgMain(valueClass, "valueWithBytes:objCType:",
+      bytes, type);
+    if (isNil(value)) return false;
+    const key = r_nsstr("additionalLayoutInsets");
+    msgMain(page, "setValue:forKey:", value, key);
+    msgMain(page, "setNeedsLayout");
+    if (responds(page, "layoutIfNeeded")) msgMain(page, "layoutIfNeeded");
+    log(TAG + " additionalLayoutInsets top=" + top);
+    return true;
+  }
+
   function removeExistingLabel() {
-    if (!responds(page, "subviews")) return;
+    let removed = 0;
+    if (!responds(page, "subviews")) return removed;
     const subviews = msgMain(page, "subviews");
-    if (isNil(subviews) || !responds(subviews, "count")) return;
+    if (isNil(subviews) || !responds(subviews, "count")) return removed;
     const count = Math.max(0, Math.min(256, toInt(msgMain(subviews, "count"))));
     for (let i = 0; i < count; i++) {
       const view = msgMain(subviews, "objectAtIndex:", i);
       if (isNil(view)) continue;
       if (toInt(msgMain(view, "tag")) === TAG_VALUE) {
         msgMain(view, "removeFromSuperview");
+        removed++;
       }
     }
+    return removed;
   }
 
-  removeExistingLabel();
+  const removedExisting = removeExistingLabel();
   if (!atriaWelcomeEnabled) {
+    if (removedExisting > 0) setAdditionalTopInset(0);
     log(TAG + " disabled: atriaWelcomeEnabled=false (default)");
     return;
+  }
+
+  if (!setAdditionalTopInset(60)) {
+    log(TAG + " additionalLayoutInsets was not available");
   }
 
   const textFieldClass = r_class("UITextField");
