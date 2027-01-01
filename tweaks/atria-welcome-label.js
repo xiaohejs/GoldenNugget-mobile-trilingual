@@ -1,25 +1,28 @@
 // @repo-id xiaohejs.atria-welcome-label
 // @repo-name Atria Welcome Label
 // @repo-description Safe JS welcome label prototype for Cyanide Terminus. No layout changes, no weather image. Off by default.
-// @repo-version 2.0.1
+// @repo-version 2.1.0
 // @repo-author @xiaohejs
 // @repo-symbol textformat
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote Safe JS prototype: safe-area+60pt placement, 2s visibility/save timer, no layout or provider changes.
+// @repo-compatibilityNote Safe JS prototype: user-positioned X/Y, custom color/text, 2s visibility/save timer, no layout changes.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | atriaWelcomeEnabled | Show editable welcome label | false
 // @param: text | atriaWelcomeText | Welcome text | %GREETING%, user
-// @param: slider | atriaWelcomeTop | Fallback top offset | 100 | 0-300
+// @param: slider | atriaWelcomeX | Horizontal position | 16 | 0-300
+// @param: slider | atriaWelcomeY | Vertical position | 60 | 0-400
+// @param: color | atriaWelcomeColor | Text color | #FFFFFF
 
 // Safe Atria-style Home Screen welcome label prototype.
 //
 // Deliberately does NOT modify SBIconListView layout configuration, layout
-// providers, icon grid insets, or widget placement. The label is placed 60pt
-// below the page's safe-area top using Auto Layout. There is no weather image. The timer
-// is only 2 seconds and handles lock/page visibility plus saving edited text;
-// it does not bring the view to the front or change any layout.
+// providers, icon grid insets, or widget placement. The label is positioned by
+// user-controlled X/Y sliders (relative to the page's safe-area top) and uses a
+// user-controlled text color. There is no weather image. The timer is only 2
+// seconds and handles lock/page visibility plus saving edited text; it does not
+// bring the view to the front or change any layout.
 
 (() => {
   const TAG = "[AtriaWelcome]";
@@ -83,6 +86,18 @@
     return;
   }
 
+  function setConstraintConstant(constraint, value) {
+    if (isNil(constraint)) return false;
+    const numberClass = r_class("NSNumber");
+    if (isNil(numberClass) || !responds(constraint, "setValue:forKey:")) {
+      return false;
+    }
+    const number = msgMain(numberClass, "numberWithInt:", Math.round(value));
+    if (isNil(number)) return false;
+    msgMain(constraint, "setValue:forKey:", number, r_nsstr("constant"));
+    return true;
+  }
+
   const textFieldClass = r_class("UITextField");
   const fontClass = r_class("UIFont");
   const colorClass = r_class("UIColor");
@@ -96,9 +111,30 @@
     return;
   }
 
-  let fallbackTop = Number(atriaWelcomeTop);
-  if (!Number.isFinite(fallbackTop) || fallbackTop < 0) fallbackTop = 100;
-  fallbackTop = Math.max(0, Math.min(300, Math.round(fallbackTop)));
+  function makeTextColor(value) {
+    let hex = String(value || "#FFFFFF").replace("#", "").trim();
+    if (/^[0-9a-fA-F]{6}$/.test(hex)) hex += "FF";
+    if (!/^[0-9a-fA-F]{8}$/.test(hex)) hex = "FFFFFFFF";
+    const r = parseInt(hex.slice(0, 2), 16) / 255;
+    const g = parseInt(hex.slice(2, 4), 16) / 255;
+    const b = parseInt(hex.slice(4, 6), 16) / 255;
+    const a = parseInt(hex.slice(6, 8), 16) / 255;
+    const ciClass = r_class("CIColor");
+    const uiClass = r_class("UIColor");
+    if (isNil(ciClass) || isNil(uiClass)) return 0;
+    const ci = msgMain(ciClass, "colorWithString:",
+      r_nsstr(r + " " + g + " " + b + " " + a));
+    if (isNil(ci)) return 0;
+    return msgMain(uiClass, "colorWithCIColor:", ci);
+  }
+
+  let posX = Number(typeof atriaWelcomeX !== "undefined" ? atriaWelcomeX : 16);
+  if (!Number.isFinite(posX) || posX < 0) posX = 16;
+  posX = Math.max(0, Math.min(300, Math.round(posX)));
+
+  let posY = Number(typeof atriaWelcomeY !== "undefined" ? atriaWelcomeY : 60);
+  if (!Number.isFinite(posY) || posY < 0) posY = 60;
+  posY = Math.max(0, Math.min(400, Math.round(posY)));
 
   let greeting = "Welcome";
   const hour = new Date().getHours();
@@ -106,7 +142,9 @@
   else if (hour >= 12 && hour < 18) greeting = "Good afternoon";
   else greeting = "Good evening";
 
-  let rawText = String(atriaWelcomeText || "%GREETING%, user");
+  let rawText = String(
+    typeof atriaWelcomeText !== "undefined" && atriaWelcomeText
+      ? atriaWelcomeText : "%GREETING%, user");
   rawText = rawText.split("%GREETING%").join(greeting);
   rawText = rawText.split("%TEMPERATURE%").join("--");
   rawText = rawText.split("%LOCATION%").join("Unknown");
@@ -139,9 +177,13 @@
     if (!isNil(font)) msgMain(field, "setFont:", font);
   }
   if (!isNil(colorClass)) {
+    const textColor = makeTextColor(
+      typeof atriaWelcomeColor !== "undefined"
+        ? atriaWelcomeColor : "#FFFFFF");
     const white = msgMain(colorClass, "whiteColor");
     const clear = msgMain(colorClass, "clearColor");
-    if (!isNil(white)) msgMain(field, "setTextColor:", white);
+    if (!isNil(textColor)) msgMain(field, "setTextColor:", textColor);
+    else if (!isNil(white)) msgMain(field, "setTextColor:", white);
     if (!isNil(clear)) msgMain(field, "setBackgroundColor:", clear);
   }
   msgMain(field, "setBorderStyle:", 0);
@@ -153,15 +195,20 @@
           r_sel("resignFirstResponder"), 0x80000);
   msgMain(page, "addSubview:", field);
 
-  const views = msgMain(dictionaryClass, "new");
-  const viewKey = r_nsstr("welcome");
-  const formatH = r_nsstr("H:|-16-[welcome]-16-|");
-  if (!isNil(views) && !isNil(viewKey)) {
-    msgMain(views, "setObject:forKey:", field, viewKey);
-    const horizontal = msgMain(constraintClass,
-      "constraintsWithVisualFormat:options:metrics:views:",
-      formatH, 0, 0, views);
-    if (!isNil(horizontal)) msgMain(page, "addConstraints:", horizontal);
+  function placeAtX() {
+    if (!responds(page, "leadingAnchor") ||
+        !responds(field, "leadingAnchor")) {
+      return false;
+    }
+    const pageLeading = msgMain(page, "leadingAnchor");
+    const fieldLeading = msgMain(field, "leadingAnchor");
+    if (isNil(pageLeading) || isNil(fieldLeading)) return false;
+    const constraint = msgMain(fieldLeading,
+      "constraintEqualToAnchor:", pageLeading);
+    if (isNil(constraint)) return false;
+    setConstraintConstant(constraint, posX);
+    msgMain(page, "addConstraint:", constraint);
+    return true;
   }
 
   function placeAtSafeTop() {
@@ -176,20 +223,28 @@
     if (isNil(fieldTop) || isNil(safeTop)) return false;
     const constraint = msgMain(fieldTop, "constraintEqualToAnchor:", safeTop);
     if (isNil(constraint)) return false;
-    const numberClass = r_class("NSNumber");
-    if (!isNil(numberClass) && responds(constraint, "setValue:forKey:")) {
-      const gap = msgMain(numberClass, "numberWithInt:", 60);
-      if (!isNil(gap)) {
-        msgMain(constraint, "setValue:forKey:", gap, r_nsstr("constant"));
-      }
-    }
+    setConstraintConstant(constraint, posY);
     msgMain(page, "addConstraint:", constraint);
     return true;
   }
 
+  let xPlaced = placeAtX();
+  if (!xPlaced) {
+    const xViews = msgMain(dictionaryClass, "new");
+    const xKey = r_nsstr("welcome");
+    const formatH = r_nsstr("H:|-" + posX + "-[welcome]");
+    if (!isNil(xViews) && !isNil(xKey)) {
+      msgMain(xViews, "setObject:forKey:", field, xKey);
+      const horizontal = msgMain(constraintClass,
+        "constraintsWithVisualFormat:options:metrics:views:",
+        formatH, 0, 0, xViews);
+      if (!isNil(horizontal)) msgMain(page, "addConstraints:", horizontal);
+    }
+  }
+
   let safePlaced = placeAtSafeTop();
   if (!safePlaced) {
-    const formatV = r_nsstr("V:|-" + fallbackTop + "-[welcome]");
+    const formatV = r_nsstr("V:|-" + posY + "-[welcome]");
     const fallbackViews = msgMain(dictionaryClass, "new");
     const fallbackKey = r_nsstr("welcome");
     if (!isNil(fallbackViews) && !isNil(fallbackKey)) {
@@ -242,7 +297,6 @@
     }
   }, 2000);
 
-  log(TAG + " safe prototype: active; placement=" +
-    (safePlaced ? "safe-area-top" : "fallback-top") +
-    " timer=2000ms; no layout/weather changes");
+  log(TAG + " safe prototype: active; x=" + posX + " y=" + posY +
+    " safeY=" + safePlaced + " timer=2000ms; no layout changes");
 })();

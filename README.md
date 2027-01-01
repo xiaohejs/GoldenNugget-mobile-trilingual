@@ -18,29 +18,30 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - Cyanide Terminus / iOS 27.0–27.2.1
   - This is a JavaScript layout subset, not jinsb's native Atria tweak.
 - **Atria Welcome Label** (`xiaohejs.atria-welcome-label`)
-  - Safe prototype 2.0.1, off by default
+  - Safe prototype 2.1.0, off by default
   - **No** layout/provider/inset changes and **no** weather image
-  - Safe-area top + 60pt placement with Auto Layout
+  - User X/Y position sliders (relative to safe-area top) and color picker
   - Tap-to-edit; 2-second visibility/save timer only
   - Withdrawn experimental builds 1.0.5–1.0.8 remain under `experiments/` and are
     not part of `repotweaks.json`
 
 The earlier layout-mutating builds were withdrawn after reports of lock-screen
 lag/freezing and incorrect placement. If an old override is installed, refresh
-the source, remove/uninstall it, and respring before enabling 2.0.1.
+the source, remove/uninstall it, and respring before enabling 2.1.0.
 
 ### Safe prototype parameters
 
 - `atriaWelcomeEnabled` — default `false`
 - `atriaWelcomeText` — default `%GREETING%, user`
-- `atriaWelcomeTop` — fallback top offset if the safe-area guide is unavailable
+- `atriaWelcomeX` — default `16`; leading offset from page left (0–300)
+- `atriaWelcomeY` — default `60`; top offset from safe-area top (0–400)
+- `atriaWelcomeColor` — default `#FFFFFF`; text color (#RRGGBB or #RRGGBBAA)
 
-The label is placed 60pt below the safe-area top using the layout constraint's
-constant (set through KVC), rather than reserving Atria's 60pt grid space. It
-may still sit differently from native Atria. `%TEMPERATURE%` and `%LOCATION%`
-become `--` and `Unknown`. There is no weather image. Cyanide must stay alive for
-the 2-second visibility/save timer; a respring removes the label and it returns
-when the tweak runs again.
+The label is positioned at (page left + X, safe-area top + Y) using Auto Layout
+constraint constants, rather than reserving Atria's 60pt grid space. `%TEMPERATURE%`
+and `%LOCATION%` become `--` and `Unknown`. There is no weather image. Cyanide
+must stay alive for the 2-second visibility/save timer; a respring removes the
+label and it returns when the tweak runs again.
 
 ## Repository layout
 
