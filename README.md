@@ -22,6 +22,7 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - Off by default
   - Tap the label to edit; the edited text is saved while Cyanide is running
   - Hides on the lock screen and when the first Home Screen page is not current
+  - Brings itself above Home Screen widgets
   - Can show the Weather conditions image; vertical position is adjustable
 
 ### Atria Welcome Label details
@@ -38,7 +39,9 @@ The module adds a `UITextField` to the first Home Screen page, computes
 and press the keyboard's Done key. While Cyanide is alive, the script checks the
 field and writes edited text to SpringBoard's `NSUserDefaults` under
 `xiaohejsAtriaWelcomeText`. The label is hidden while SpringBoard reports the
-screen locked and when the first Home Screen page is not the current page.
+screen locked and when the first Home Screen page is not the current page. It
+is brought to the front of the page on each timer tick so SpringBoard widget
+views do not cover it.
 
 - `%TEMPERATURE%` becomes `--` and `%LOCATION%` becomes `Unknown`; this JS
   version does not read Weather temperature/location.

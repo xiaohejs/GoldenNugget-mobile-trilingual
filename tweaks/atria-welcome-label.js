@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.atria-welcome-label
 // @repo-name Atria Welcome Label
 // @repo-description Editable Home Screen welcome label for Cyanide Terminus. JS approximation; off by default.
-// @repo-version 1.0.1
+// @repo-version 1.0.2
 // @repo-author @xiaohejs
 // @repo-symbol textformat
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote JS welcome label; hides on lock screen and can show a weather icon.
+// @repo-compatibilityNote JS welcome label; hides on lock screen, stays above widgets, can show a weather icon.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | atriaWelcomeEnabled | Show editable welcome label | false
@@ -163,6 +163,7 @@
   msgMain(field, "addTarget:action:forControlEvents:", field,
           r_sel("resignFirstResponder"), 0x80000);
   msgMain(page, "addSubview:", field);
+  msgMain(page, "bringSubviewToFront:", field);
 
   const views = msgMain(dictionaryClass, "new");
   const viewKey = r_nsstr("welcome");
@@ -248,6 +249,7 @@
   if (!isNil(baseline)) baseline = msgMain(baseline, "retain");
   setInterval(() => {
     syncVisibility();
+    msgMain(page, "bringSubviewToFront:", field);
     if (isNil(baseline)) return;
     const current = msgMain(field, "text");
     if (isNil(current)) return;

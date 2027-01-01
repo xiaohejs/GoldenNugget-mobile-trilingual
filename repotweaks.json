@@ -19,12 +19,12 @@
       "id": "xiaohejs.atria-welcome-label",
       "name": "Atria Welcome Label",
       "description": "Editable Home Screen welcome label for Cyanide Terminus. JS approximation; off by default.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "@xiaohejs",
       "symbol": "textformat",
       "minIOS": "27.0",
       "maxIOS": "27.2.1",
-      "compatibilityNote": "JS welcome label; hides on lock screen and can show a weather icon.",
+      "compatibilityNote": "JS welcome label; hides on lock screen, stays above widgets, can show a weather icon.",
       "unsupportedMessage": "Requires Cyanide Terminus on iOS 27.0-27.2.1.",
       "scriptURL": "https://raw.githubusercontent.com/xiaohejs/GoldenNugget-mobile-trilingual/refs/heads/cyanide-repotweaks/tweaks/atria-welcome-label.js"
     }
