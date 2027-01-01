@@ -14,6 +14,19 @@
       "compatibilityNote": "Atria-style Home Screen layout subset; Cyanide Terminus on iOS 27.0-27.2.1.",
       "unsupportedMessage": "Requires Cyanide Terminus on iOS 27.0-27.2.1.",
       "scriptURL": "https://raw.githubusercontent.com/xiaohejs/GoldenNugget-mobile-trilingual/refs/heads/cyanide-repotweaks/tweaks/atria-home-layout.js"
+    },
+    {
+      "id": "xiaohejs.atria-welcome-label",
+      "name": "Atria Welcome Label",
+      "description": "Editable Home Screen welcome label for Cyanide Terminus. JS approximation; off by default.",
+      "version": "1.0.0",
+      "author": "@xiaohejs",
+      "symbol": "textformat",
+      "minIOS": "27.0",
+      "maxIOS": "27.2.1",
+      "compatibilityNote": "JS welcome label; no native weather icon or native Atria editor.",
+      "unsupportedMessage": "Requires Cyanide Terminus on iOS 27.0-27.2.1.",
+      "scriptURL": "https://raw.githubusercontent.com/xiaohejs/GoldenNugget-mobile-trilingual/refs/heads/cyanide-repotweaks/tweaks/atria-welcome-label.js"
     }
   ]
 }

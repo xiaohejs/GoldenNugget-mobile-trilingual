@@ -17,6 +17,34 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - Off by default
   - Cyanide Terminus / iOS 27.0–27.2.1
   - This is a JavaScript layout subset, not jinsb's native Atria tweak.
+- **Atria Welcome Label** (`xiaohejs.atria-welcome-label`)
+  - Editable welcome text on the first Home Screen page
+  - Off by default
+  - Tap the label to edit; the edited text is saved while Cyanide is running
+  - No native weather image or native Atria editor
+
+### Atria Welcome Label details
+
+Parameters:
+
+- `atriaWelcomeEnabled` — default `false`
+- `atriaWelcomeText` — default `%GREETING%, user`
+
+The module adds a `UITextField` to the first Home Screen page, computes
+`%GREETING%` from the device clock, and adds the text. Tap the label, edit it,
+and press the keyboard's Done key. While Cyanide is alive, the script checks the
+field and writes edited text to SpringBoard's `NSUserDefaults` under
+`xiaohejsAtriaWelcomeText`.
+
+- `%TEMPERATURE%` becomes `--` and `%LOCATION%` becomes `Unknown`; this JS
+  version does not read Weather data.
+- The weather image used by jinsb's Atria label is not included.
+- Once the label has been edited, the saved text takes precedence over
+  `atriaWelcomeText`.
+- Cyanide must remain running for the save timer.
+- A respring removes the label; run the tweak again to add it.
+- This is a JS approximation, not Atria's native UITextField delegate or
+  native Atria editor.
 
 ## Repository layout
 
@@ -114,6 +142,8 @@ feed does not require it.
 - `scriptURL` must be absolute HTTPS. Cyanide rejects HTTP.
 - `id` must be unique and stable.
 - The feed requires at least one valid tweak.
+- The Atria Welcome Label is a JS approximation and does not include Atria's
+  native weather image, temperature/location lookups, or full editor.
 - Only publish code you trust; repository JS can call Cyanide RemoteCall helpers
   and run with SpringBoard-level power.
 
