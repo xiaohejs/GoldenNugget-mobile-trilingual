@@ -1,0 +1,61 @@
+name: Build Cyanide Beta 11 native StatBar HUD
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - native-statbar-hud
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout build recipe
+        uses: actions/checkout@v4
+
+      - name: Clone Cyanide beta-11
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch beta-11 https://github.com/kolbicz/Cyanide-terminus.git src
+          git -C src log -1 --oneline
+
+      - name: Apply native StatBar patch
+        run: |
+          set -euo pipefail
+          git -C src apply --verbose "$GITHUB_WORKSPACE/patches/statbar-native.patch"
+
+      - name: Select latest Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build Cyanide (unsigned)
+        run: |
+          set -euo pipefail
+          cd src
+          chmod +x scripts/build.sh
+          CONFIG=Release ./scripts/build.sh 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+          ls -lh build/*.ipa
+
+      - name: Package build
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp src/build/Cyanide-2.0.13.ipa dist/Cyanide-2.0.13-native-statbar.ipa
+          shasum -a 256 dist/Cyanide-2.0.13-native-statbar.ipa | tee dist/Cyanide-2.0.13-native-statbar.ipa.sha256
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cyanide-2.0.13-native-statbar-ipa
+          path: |
+            dist/Cyanide-2.0.13-native-statbar.ipa
+            dist/Cyanide-2.0.13-native-statbar.ipa.sha256
+            ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: error
