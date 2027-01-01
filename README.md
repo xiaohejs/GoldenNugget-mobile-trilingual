@@ -22,8 +22,9 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - Off by default
   - Tap the label to edit; the edited text is saved while Cyanide is running
   - Hides on the lock screen and when the first Home Screen page is not current
-  - Anchored above the first visible Home Screen icon/widget
-  - Can show the Weather conditions image; vertical position is adjustable when icon anchoring is unavailable
+  - Copies the root layout configuration and reserves 60pt for the label, like native Atria
+  - Falls back to a 10pt anchor above the first visible icon/widget if the layout config cannot be read
+  - Can show the Weather conditions image
 
 ### Atria Welcome Label details
 
@@ -32,18 +33,28 @@ Parameters:
 - `atriaWelcomeEnabled` — default `false`
 - `atriaWelcomeText` — default `%GREETING%, user`
 - `atriaWelcomeWeather` — default `true`; show the Weather conditions image
-- `atriaWelcomeTop` — default `100`; fallback top offset in points (0–300) when no visible icon view is found
+- `atriaWelcomeTop` — default `100`; fallback top offset in points (0–300) when neither the layout config nor a visible icon view is available
 
 The module adds a `UITextField` to the first Home Screen page, computes
 `%GREETING%` from the device clock, and adds the text. Tap the label, edit it,
 and press the keyboard's Done key. While Cyanide is alive, the script checks the
 field and writes edited text to SpringBoard's `NSUserDefaults` under
 `xiaohejsAtriaWelcomeText`. The label is hidden while SpringBoard reports the
-screen locked and when the first Home Screen page is not the current page. A
-vertical Auto Layout constraint places the label 10pt above the first visible
-`visibleIconViews`/`iconViews` view, so it sits above widgets instead of
-overlapping them. If no icon view is available, it falls back to
-`atriaWelcomeTop`. It is brought to the front of the page on each timer tick.
+screen locked and when the first Home Screen page is not the current page.
+
+Primary loading path: it reads `portraitLayoutInsets`/`landscapeLayoutInsets`
+from the stock root layout configuration through KVC, converts the value to
+bytes with `NSMutableData` and back through `NSValue`, adds 60pt to both top
+insets, copies the config, creates `SBIconListFlowExtendedLayout`, and assigns
+it to the first page. The label is then placed at the original top inset with a
+50pt height, matching Atria's `topInset += 60` reservation. Disabling the tweak
+restores the stock layout.
+
+Fallback path: if the layout config cannot be read, a vertical Auto Layout
+constraint places the label 10pt above the first visible
+`visibleIconViews`/`iconViews` view. If that is also unavailable, it falls back
+to `atriaWelcomeTop`. The label is brought to the front of the page on each
+timer tick.
 
 - `%TEMPERATURE%` becomes `--` and `%LOCATION%` becomes `Unknown`; this JS
   version does not read Weather temperature/location.

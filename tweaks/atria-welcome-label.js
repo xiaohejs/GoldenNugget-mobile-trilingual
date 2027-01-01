@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.atria-welcome-label
 // @repo-name Atria Welcome Label
 // @repo-description Editable Home Screen welcome label for Cyanide Terminus. JS approximation; off by default.
-// @repo-version 1.0.4
+// @repo-version 1.0.5
 // @repo-author @xiaohejs
 // @repo-symbol textformat
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote JS welcome label; anchors above the first visible icon/widget, hides on lock screen, can show a weather icon.
+// @repo-compatibilityNote JS welcome label; reserves 60pt layout like native Atria, hides on lock screen, can show a weather icon.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | atriaWelcomeEnabled | Show editable welcome label | false
@@ -20,10 +20,12 @@
 // a UITextField to the first Home Screen page, lets the user tap and edit the
 // text, and saves changes to SpringBoard's NSUserDefaults while Cyanide is
 // running. It can also try to show the Weather conditions image as a left
-// view. The label is positioned immediately above the first visible Home
-// Screen icon view (including widgets) with Auto Layout, so it does not depend
-// on an unverified layout-inset change. It does not include Atria's native
-// temperature/location replacement or the native Atria editor.
+// view. The primary path copies the stock root layout configuration, adds the
+// same 60pt topInset reservation used by native Atria (MainLayout.xm), and puts
+// the label at the original topInset. If the UIEdgeInsets values cannot be read
+// through JS, it falls back to anchoring above the first visible icon view.
+// It does not include Atria's native temperature/location replacement or the
+// native Atria editor.
 //
 // Default is OFF. `atriaWelcomeText` is used until the text is edited on the
 // Home Screen. After that, the edited value is stored under
@@ -53,6 +55,115 @@
     isNil(obj) ? 0 : r_msg2_main(obj, selector, ...args);
   const responds = (obj, selector) => !isNil(obj) && !!r_responds(obj, selector);
 
+  const BASE64_ALPHABET =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+  function base64Decode(text) {
+    const clean = String(text).replace(/[^A-Za-z0-9+/=]/g, "")
+      .replace(/=+$/, "");
+    const out = [];
+    for (let i = 0; i < clean.length; i += 4) {
+      const c0 = BASE64_ALPHABET.indexOf(clean[i]);
+      const c1 = BASE64_ALPHABET.indexOf(clean[i + 1]);
+      const c2 = i + 2 < clean.length
+        ? BASE64_ALPHABET.indexOf(clean[i + 2]) : -1;
+      const c3 = i + 3 < clean.length
+        ? BASE64_ALPHABET.indexOf(clean[i + 3]) : -1;
+      if (c0 < 0 || c1 < 0) continue;
+      out.push(((c0 << 2) | (c1 >> 4)) & 0xff);
+      if (c2 >= 0) out.push((((c1 & 15) << 4) | (c2 >> 2)) & 0xff);
+      if (c3 >= 0) out.push((((c2 & 3) << 6) | c3) & 0xff);
+    }
+    return out;
+  }
+
+  function base64Encode(bytes) {
+    let out = "";
+    for (let i = 0; i < bytes.length; i += 3) {
+      const b0 = bytes[i];
+      const b1 = i + 1 < bytes.length ? bytes[i + 1] : 0;
+      const b2 = i + 2 < bytes.length ? bytes[i + 2] : 0;
+      const n = (b0 << 16) | (b1 << 8) | b2;
+      out += BASE64_ALPHABET[(n >> 18) & 63] +
+        BASE64_ALPHABET[(n >> 12) & 63];
+      out += i + 1 < bytes.length ? BASE64_ALPHABET[(n >> 6) & 63] : "=";
+      out += i + 2 < bytes.length ? BASE64_ALPHABET[n & 63] : "=";
+    }
+    return out;
+  }
+
+  function targetStringToJS(target) {
+    if (isNil(target)) return "";
+    const length = Math.max(0, Math.min(512,
+      toInt(msgMain(target, "length"))));
+    let out = "";
+    for (let i = 0; i < length; i++) {
+      const code = toInt(msgMain(target, "characterAtIndex:", i)) & 0xffff;
+      out += String.fromCharCode(code);
+    }
+    return out;
+  }
+
+  function readDoubleLE(bytes, offset) {
+    const buffer = new ArrayBuffer(8);
+    const view = new DataView(buffer);
+    for (let i = 0; i < 8; i++) view.setUint8(i, bytes[offset + i]);
+    return view.getFloat64(0, true);
+  }
+
+  function doubleToBytesLE(value) {
+    const buffer = new ArrayBuffer(8);
+    const view = new DataView(buffer);
+    view.setFloat64(0, value, true);
+    return Array.from(new Uint8Array(buffer));
+  }
+
+  function readInsetsFromConfig(config, key) {
+    if (isNil(config) || !responds(config, "valueForKey:")) return null;
+    const value = msgMain(config, "valueForKey:", r_nsstr(key));
+    if (isNil(value)) return null;
+    const mutableDataClass = r_class("NSMutableData");
+    if (isNil(mutableDataClass)) return null;
+    const data = msgMain(mutableDataClass, "dataWithLength:", 32);
+    if (isNil(data)) return null;
+    const bytes = msgMain(data, "mutableBytes");
+    if (isNil(bytes) || !responds(value, "getValue:")) return null;
+    msgMain(value, "getValue:", bytes);
+    const encoded = msgMain(data, "base64EncodedStringWithOptions:", 0);
+    const raw = base64Decode(targetStringToJS(encoded));
+    if (raw.length < 32) return null;
+    return [
+      readDoubleLE(raw, 0),
+      readDoubleLE(raw, 8),
+      readDoubleLE(raw, 16),
+      readDoubleLE(raw, 24),
+    ];
+  }
+
+  function writeInsetsToConfig(config, key, insets) {
+    if (isNil(config) || !insets || insets.length < 4) return false;
+    const bytes = [];
+    for (let i = 0; i < 4; i++) {
+      const part = doubleToBytesLE(Number(insets[i]) || 0);
+      for (let j = 0; j < 8; j++) bytes.push(part[j]);
+    }
+    const dataClass = r_class("NSData");
+    const valueClass = r_class("NSValue");
+    if (isNil(dataClass) || isNil(valueClass)) return false;
+    const encoded = r_nsstr(base64Encode(bytes));
+    const data = msgMain(dataClass, "dataWithBase64EncodedString:options:",
+      encoded, 0);
+    if (isNil(data)) return false;
+    const bytesPtr = msgMain(data, "bytes");
+    const type = msgMain(r_nsstr("{UIEdgeInsets=dddd}"), "UTF8String");
+    if (isNil(bytesPtr) || isNil(type)) return false;
+    const value = msgMain(valueClass, "valueWithBytes:objCType:",
+      bytesPtr, type);
+    if (isNil(value)) return false;
+    msgMain(config, "setValue:forKey:", value, r_nsstr(key));
+    return true;
+  }
+
   const controllerClass = r_class("SBIconController");
   const iconController = msg(controllerClass, "sharedInstance");
   const manager = msg(iconController, "iconManager");
@@ -74,22 +185,52 @@
     return;
   }
 
+  function stockLayoutForPage() {
+    let provider = msg(manager, "listLayoutProvider");
+    if (isNil(provider) && responds(rootController, "rootFolderView")) {
+      const rootView = msgMain(rootController, "rootFolderView");
+      if (responds(rootView, "listLayoutProvider")) {
+        provider = msgMain(rootView, "listLayoutProvider");
+      }
+    }
+    if (!responds(provider, "layoutForIconLocation:")) return 0;
+    let location = 0;
+    if (responds(page, "iconLocation")) {
+      location = msgMain(page, "iconLocation");
+    }
+    if (isNil(location)) location = r_nsstr("SBIconLocationRoot");
+    return msgMain(provider, "layoutForIconLocation:", location);
+  }
+
+  function restoreStockLayout() {
+    const stockLayout = stockLayoutForPage();
+    if (isNil(stockLayout) || !responds(page, "setLayout:")) return false;
+    msgMain(page, "setLayout:", stockLayout);
+    msgMain(page, "setNeedsLayout");
+    if (responds(page, "layoutIfNeeded")) msgMain(page, "layoutIfNeeded");
+    return true;
+  }
+
   function removeExistingLabel() {
-    if (!responds(page, "subviews")) return;
+    let removed = 0;
+    if (!responds(page, "subviews")) return removed;
     const subviews = msgMain(page, "subviews");
-    if (isNil(subviews) || !responds(subviews, "count")) return;
+    if (isNil(subviews) || !responds(subviews, "count")) return removed;
     const count = Math.max(0, Math.min(256, toInt(msgMain(subviews, "count"))));
     for (let i = 0; i < count; i++) {
       const view = msgMain(subviews, "objectAtIndex:", i);
       if (isNil(view)) continue;
       if (toInt(msgMain(view, "tag")) === TAG_VALUE) {
         msgMain(view, "removeFromSuperview");
+        removed++;
       }
     }
+    return removed;
   }
 
-  removeExistingLabel();
+  const removedExisting = removeExistingLabel();
   if (!atriaWelcomeEnabled) {
+    if (removedExisting > 0) restoreStockLayout();
     log(TAG + " disabled: atriaWelcomeEnabled=false (default)");
     return;
   }
@@ -112,6 +253,46 @@
   let topInset = Number(atriaWelcomeTop);
   if (!Number.isFinite(topInset) || topInset < 0) topInset = 100;
   topInset = Math.max(0, Math.min(300, Math.round(topInset)));
+
+  function prepareLayoutReservation() {
+    const stockLayout = stockLayoutForPage();
+    if (isNil(stockLayout)) return null;
+    if (!responds(stockLayout, "layoutConfiguration")) return null;
+    const stockConfig = msgMain(stockLayout, "layoutConfiguration");
+    if (isNil(stockConfig)) return null;
+    const portrait = readInsetsFromConfig(stockConfig,
+      "portraitLayoutInsets");
+    if (!portrait) return null;
+    const landscape = readInsetsFromConfig(stockConfig,
+      "landscapeLayoutInsets");
+    const config = msgMain(stockConfig, "copy");
+    if (isNil(config)) return null;
+    const reservedPortrait = portrait.slice();
+    reservedPortrait[0] += 60;
+    if (!writeInsetsToConfig(config, "portraitLayoutInsets",
+        reservedPortrait)) {
+      return null;
+    }
+    if (landscape) {
+      const reservedLandscape = landscape.slice();
+      reservedLandscape[0] += 60;
+      writeInsetsToConfig(config, "landscapeLayoutInsets",
+        reservedLandscape);
+    }
+    const layoutClass = r_class("SBIconListFlowExtendedLayout");
+    if (isNil(layoutClass) || !responds(page, "setLayout:")) return null;
+    let layout = msgMain(layoutClass, "alloc");
+    layout = msgMain(layout, "initWithLayoutConfiguration:", config);
+    if (isNil(layout)) return null;
+    msgMain(layout, "retain");
+    msgMain(page, "setLayout:", layout);
+    msgMain(page, "setNeedsLayout");
+    if (responds(page, "layoutIfNeeded")) msgMain(page, "layoutIfNeeded");
+    return { top: Math.max(0, Math.round(portrait[0])) };
+  }
+
+  const layoutReservation = prepareLayoutReservation();
+  const labelTop = layoutReservation ? layoutReservation.top : topInset;
 
   let greeting = "Welcome";
   const hour = new Date().getHours();
@@ -211,22 +392,38 @@
     return true;
   }
 
-  let verticalAnchored = constrainAboveFirstIcon();
+  let verticalAnchored = false;
   let fallbackConstraints = 0;
-  if (!verticalAnchored) {
-    const formatV = r_nsstr("V:|-" + topInset + "-[welcome]");
-    const fallbackViews = msgMain(dictionaryClass, "new");
-    const fallbackKey = r_nsstr("welcome");
-    if (!isNil(fallbackViews) && !isNil(fallbackKey)) {
-      msgMain(fallbackViews, "setObject:forKey:", field, fallbackKey);
-      fallbackConstraints = msgMain(constraintClass,
-          "constraintsWithVisualFormat:options:metrics:views:",
-          formatV, 0, 0, fallbackViews);
-      if (!isNil(fallbackConstraints)) {
-        msgMain(page, "addConstraints:", fallbackConstraints);
-      }
+  if (layoutReservation) {
+    const formatV = r_nsstr("V:|-" + labelTop + "-[welcome(50)]");
+    const reservedViews = msgMain(dictionaryClass, "new");
+    const reservedKey = r_nsstr("welcome");
+    if (!isNil(reservedViews) && !isNil(reservedKey)) {
+      msgMain(reservedViews, "setObject:forKey:", field, reservedKey);
+      const constraint = msgMain(constraintClass,
+        "constraintsWithVisualFormat:options:metrics:views:",
+        formatV, 0, 0, reservedViews);
+      if (!isNil(constraint)) msgMain(page, "addConstraints:", constraint);
     }
-    log(TAG + " no visible icon view; using fallback top=" + topInset);
+    verticalAnchored = true;
+    log(TAG + " reserved 60pt layout and placed label top=" + labelTop);
+  } else {
+    verticalAnchored = constrainAboveFirstIcon();
+    if (!verticalAnchored) {
+      const formatV = r_nsstr("V:|-" + topInset + "-[welcome]");
+      const fallbackViews = msgMain(dictionaryClass, "new");
+      const fallbackKey = r_nsstr("welcome");
+      if (!isNil(fallbackViews) && !isNil(fallbackKey)) {
+        msgMain(fallbackViews, "setObject:forKey:", field, fallbackKey);
+        fallbackConstraints = msgMain(constraintClass,
+            "constraintsWithVisualFormat:options:metrics:views:",
+            formatV, 0, 0, fallbackViews);
+        if (!isNil(fallbackConstraints)) {
+          msgMain(page, "addConstraints:", fallbackConstraints);
+        }
+      }
+      log(TAG + " no layout data/icon view; using fallback top=" + topInset);
+    }
   }
 
   function addWeatherIcon() {
