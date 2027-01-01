@@ -17,64 +17,14 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - Off by default
   - Cyanide Terminus / iOS 27.0–27.2.1
   - This is a JavaScript layout subset, not jinsb's native Atria tweak.
-- **Atria Welcome Label** (`xiaohejs.atria-welcome-label`)
-  - Editable welcome text on the first Home Screen page
-  - Off by default
-  - Tap the label to edit; the edited text is saved while Cyanide is running
-  - Hides on the lock screen and when the first Home Screen page is not current
-  - Adds 60pt to the live first-page layout top inset and stores the base inset
-  - Restores the inset when disabled
-  - Falls back to a 10pt anchor above the first visible icon/widget if the layout config cannot be read
-  - Can show the Weather conditions image
+## Removed: Atria Welcome Label
 
-### Atria Welcome Label details
-
-Parameters:
-
-- `atriaWelcomeEnabled` — default `false`
-- `atriaWelcomeText` — default `%GREETING%, user`
-- `atriaWelcomeWeather` — default `true`; show the Weather conditions image
-- `atriaWelcomeTop` — default `100`; fallback top offset in points (0–300) when neither the layout config nor a visible icon view is available
-
-The module adds a `UITextField` to the first Home Screen page, computes
-`%GREETING%` from the device clock, and adds the text. Tap the label, edit it,
-and press the keyboard's Done key. While Cyanide is alive, the script checks the
-field and writes edited text to SpringBoard's `NSUserDefaults` under
-`xiaohejsAtriaWelcomeText`. The label is hidden while SpringBoard reports the
-screen locked and when the first Home Screen page is not the current page.
-
-Version 1.0.8 temporarily prefixes the label with a diagnostic branch marker:
-`[L 1.0.8]` means the layout-config path ran, `[A 1.0.8]` means the first-icon
-anchor path ran, and `[F 1.0.8]` means the fixed fallback ran. This marker will
-be removed once the path is confirmed.
-
-Primary loading path: it reads `portraitLayoutInsets` from the live first-page
-layout configuration through KVC, converts the value to bytes with
-`NSMutableData` and back through `NSValue`, and adds 60pt to the top inset in
-place. The original top inset is saved under `xiaohejsAtriaInsetBase` and an
-applied flag under `xiaohejsAtriaInsetApplied` so repeated runs do not
-accumulate 60pt and disabling can restore the base. The label is then placed at
-the original top inset with a 50pt height, matching Atria's `topInset += 60`
-reservation. If a provider-created layout was left from an earlier build, the
-script detects the extra 60pt by comparing against the stock provider and uses
-the stock top as the base.
-
-Fallback path: if the layout config cannot be read, a vertical Auto Layout
-constraint places the label 10pt above the first visible
-`visibleIconViews`/`iconViews` view. If that is also unavailable, it falls back
-to `atriaWelcomeTop`. The label is brought to the front of the page on each
-timer tick.
-
-- `%TEMPERATURE%` becomes `--` and `%LOCATION%` becomes `Unknown`; this JS
-  version does not read Weather temperature/location.
-- The Weather conditions image is attempted through
-  `WALockscreenWidgetViewController`; if unavailable, the text still appears.
-- Once the label has been edited, the saved text takes precedence over
-  `atriaWelcomeText`.
-- Cyanide must remain running for the save and visibility timer.
-- A respring removes the label; run the tweak again to add it.
-- This is a JS approximation, not Atria's native UITextField delegate or
-  native Atria editor.
+The experimental `Atria Welcome Label` JS module was removed from the source on
+2027-01-01 after device reports of lock-screen lag/freezing and incorrect label
+placement. Its last source is kept under `experiments/` for reference and is not
+part of `repotweaks.json`. After refreshing the source, remove/uninstall the
+installed override and respring to clear its views, timers, and any in-memory
+layout changes.
 
 ## Repository layout
 
@@ -172,9 +122,6 @@ feed does not require it.
 - `scriptURL` must be absolute HTTPS. Cyanide rejects HTTP.
 - `id` must be unique and stable.
 - The feed requires at least one valid tweak.
-- The Atria Welcome Label is a JS approximation. It can use the Weather
-  conditions image, but does not include Atria's temperature/location lookups
-  or full editor.
 - Only publish code you trust; repository JS can call Cyanide RemoteCall helpers
   and run with SpringBoard-level power.
 
