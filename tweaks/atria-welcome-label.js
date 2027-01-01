@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.atria-welcome-label
 // @repo-name Atria Welcome Label
 // @repo-description Editable Home Screen welcome label for Cyanide Terminus. JS approximation; off by default.
-// @repo-version 1.0.6
+// @repo-version 1.0.7
 // @repo-author @xiaohejs
 // @repo-symbol textformat
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote JS welcome label; uses SBHCustomIconListLayoutProvider like native Atria, hides on lock screen, can show a weather icon.
+// @repo-compatibilityNote JS welcome label; modifies the live Home Screen layout inset, hides on lock screen, can show a weather icon.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | atriaWelcomeEnabled | Show editable welcome label | false
@@ -20,12 +20,11 @@
 // a UITextField to the first Home Screen page, lets the user tap and edit the
 // text, and saves changes to SpringBoard's NSUserDefaults while Cyanide is
 // running. It can also try to show the Weather conditions image as a left
-// view. The primary path mirrors native Atria's _atriaEnsureNativeLayout:
-// copies the stock root layout configuration, adds 60pt topInset, creates a new
-// SBIconListFlowExtendedLayout, wraps it in SBHCustomIconListLayoutProvider,
-// and assigns that provider to the SBIconListView. The label goes at the
-// original topInset. If the UIEdgeInsets values cannot be read through JS, it
-// falls back to anchoring above the first visible icon view.
+// view. The primary path modifies the live first-page layout configuration's
+// portrait top inset (+60pt), stores the base inset so repeated runs do not
+// accumulate it, and restores it when disabled. The label goes at the original
+// top inset, matching native Atria's 60pt reservation. If layout values cannot
+// be read through JS, it falls back to anchoring above the first visible icon.
 // It does not include Atria's native temperature/location replacement or the
 // native Atria editor.
 //
@@ -41,6 +40,8 @@
   const TAG = "[AtriaWelcome]";
   const TAG_VALUE = 0x4174;
   const SAVED_KEY = "xiaohejsAtriaWelcomeText";
+  const INSET_BASE_KEY = "xiaohejsAtriaInsetBase";
+  const INSET_APPLIED_KEY = "xiaohejsAtriaInsetApplied";
 
   const toInt = value => {
     if (typeof value === "number") return value;
@@ -104,6 +105,33 @@
       out += String.fromCharCode(code);
     }
     return out;
+  }
+
+  function readInsetState() {
+    const defaultsClass = r_class("NSUserDefaults");
+    if (isNil(defaultsClass)) return { base: NaN, applied: false };
+    const defaults = msgMain(defaultsClass, "standardUserDefaults");
+    if (isNil(defaults)) return { base: NaN, applied: false };
+    const baseText = targetStringToJS(msgMain(defaults, "stringForKey:",
+      r_nsstr(INSET_BASE_KEY)));
+    const appliedText = targetStringToJS(msgMain(defaults, "stringForKey:",
+      r_nsstr(INSET_APPLIED_KEY)));
+    const base = baseText === "" ? NaN : Number(baseText);
+    return {
+      base: Number.isFinite(base) ? base : NaN,
+      applied: appliedText === "1",
+    };
+  }
+
+  function writeInsetState(base, applied) {
+    const defaultsClass = r_class("NSUserDefaults");
+    if (isNil(defaultsClass)) return;
+    const defaults = msgMain(defaultsClass, "standardUserDefaults");
+    if (isNil(defaults)) return;
+    msgMain(defaults, "setObject:forKey:", r_nsstr(String(base)),
+      r_nsstr(INSET_BASE_KEY));
+    msgMain(defaults, "setObject:forKey:", r_nsstr(applied ? "1" : "0"),
+      r_nsstr(INSET_APPLIED_KEY));
   }
 
   function readDoubleLE(bytes, offset) {
@@ -209,18 +237,63 @@
     return msgMain(provider, "layoutForIconLocation:", location);
   }
 
+  function pageLayoutConfig() {
+    if (!responds(page, "layout")) return 0;
+    const layout = msgMain(page, "layout");
+    if (isNil(layout) || !responds(layout, "layoutConfiguration")) return 0;
+    return msgMain(layout, "layoutConfiguration");
+  }
+
+  function stockPortraitTop() {
+    const stockLayout = stockLayoutForPage();
+    if (isNil(stockLayout) || !responds(stockLayout, "layoutConfiguration")) {
+      return NaN;
+    }
+    const stockConfig = msgMain(stockLayout, "layoutConfiguration");
+    const insets = readInsetsFromConfig(stockConfig,
+      "portraitLayoutInsets");
+    return insets ? insets[0] : NaN;
+  }
+
+  function applyPageLayout() {
+    if (responds(page, "layoutIconsNow")) {
+      msgMain(page, "layoutIconsNow");
+    }
+    msgMain(page, "setNeedsLayout");
+    if (responds(page, "layoutIfNeeded")) msgMain(page, "layoutIfNeeded");
+  }
+
   function restoreStockLayout() {
     const stockProvider = stockProviderForPage();
     if (isNil(stockProvider) || !responds(page, "setLayoutProvider:")) {
       return false;
     }
     msgMain(page, "setLayoutProvider:", stockProvider);
-    if (responds(page, "layoutIconsNow")) {
-      msgMain(page, "layoutIconsNow");
-    }
-    msgMain(page, "setNeedsLayout");
-    if (responds(page, "layoutIfNeeded")) msgMain(page, "layoutIfNeeded");
+    applyPageLayout();
     return true;
+  }
+
+  function restoreInset() {
+    const config = pageLayoutConfig();
+    if (isNil(config)) return false;
+    const portrait = readInsetsFromConfig(config, "portraitLayoutInsets");
+    if (!portrait || !Number.isFinite(portrait[0])) return false;
+    const state = readInsetState();
+    let baseTop = state.base;
+    if (!Number.isFinite(baseTop)) {
+      baseTop = stockPortraitTop();
+    }
+    if (!Number.isFinite(baseTop)) return false;
+    let restored = false;
+    if (Math.abs(portrait[0] - (baseTop + 60)) < 1.5) {
+      portrait[0] = baseTop;
+      if (writeInsetsToConfig(config, "portraitLayoutInsets", portrait)) {
+        restored = true;
+        applyPageLayout();
+      }
+    }
+    if (state.applied) writeInsetState(baseTop, false);
+    return restored;
   }
 
   function removeExistingLabel() {
@@ -242,7 +315,10 @@
 
   const removedExisting = removeExistingLabel();
   if (!atriaWelcomeEnabled) {
-    if (removedExisting > 0) restoreStockLayout();
+    if (removedExisting > 0) {
+      restoreStockLayout();
+      restoreInset();
+    }
     log(TAG + " disabled: atriaWelcomeEnabled=false (default)");
     return;
   }
@@ -267,60 +343,44 @@
   topInset = Math.max(0, Math.min(300, Math.round(topInset)));
 
   function prepareLayoutReservation() {
-    const stockLayout = stockLayoutForPage();
-    if (isNil(stockLayout)) return null;
-    if (!responds(stockLayout, "layoutConfiguration")) return null;
-    const stockConfig = msgMain(stockLayout, "layoutConfiguration");
-    if (isNil(stockConfig)) return null;
-    const portrait = readInsetsFromConfig(stockConfig,
-      "portraitLayoutInsets");
-    if (!portrait) return null;
-    const landscape = readInsetsFromConfig(stockConfig,
-      "landscapeLayoutInsets");
-    const config = msgMain(stockConfig, "copy");
+    const config = pageLayoutConfig();
     if (isNil(config)) return null;
-    const reservedPortrait = portrait.slice();
-    reservedPortrait[0] += 60;
-    if (!writeInsetsToConfig(config, "portraitLayoutInsets",
-        reservedPortrait)) {
-      return null;
-    }
-    if (landscape) {
-      const reservedLandscape = landscape.slice();
-      reservedLandscape[0] += 60;
-      writeInsetsToConfig(config, "landscapeLayoutInsets",
-        reservedLandscape);
-    }
-    const layoutClass = r_class("SBIconListFlowExtendedLayout");
-    const providerClass = r_class("SBHCustomIconListLayoutProvider");
-    if (isNil(layoutClass) || isNil(providerClass) ||
-        !responds(page, "setLayoutProvider:")) {
-      return null;
-    }
-    let layout = msgMain(layoutClass, "alloc");
-    layout = msgMain(layout, "initWithLayoutConfiguration:", config);
-    if (isNil(layout)) return null;
-    msgMain(layout, "retain");
+    const portrait = readInsetsFromConfig(config, "portraitLayoutInsets");
+    if (!portrait || !Number.isFinite(portrait[0])) return null;
 
-    let location = 0;
-    if (responds(page, "iconLocation")) {
-      location = msgMain(page, "iconLocation");
-    }
-    if (isNil(location)) location = r_nsstr("SBIconLocationRoot");
-    const layouts = msgMain(dictionaryClass, "new");
-    if (isNil(layouts)) return null;
-    msgMain(layouts, "setObject:forKey:", layout, location);
+    const state = readInsetState();
+    let baseTop = portrait[0];
+    let alreadyApplied = false;
 
-    let provider = msgMain(providerClass, "alloc");
-    provider = msgMain(provider,
-      "initWithListLayouts:defaultLayout:", layouts, stockLayout);
-    if (isNil(provider)) return null;
-    msgMain(provider, "retain");
-    msgMain(page, "setLayoutProvider:", provider);
-    if (responds(page, "layoutIconsNow")) msgMain(page, "layoutIconsNow");
-    msgMain(page, "setNeedsLayout");
-    if (responds(page, "layoutIfNeeded")) msgMain(page, "layoutIfNeeded");
-    return { top: Math.max(0, Math.round(portrait[0])) };
+    if (state.applied && Number.isFinite(state.base)) {
+      if (Math.abs(portrait[0] - (state.base + 60)) < 1.5) {
+        baseTop = state.base;
+        alreadyApplied = true;
+      } else if (Math.abs(portrait[0] - state.base) < 1.5) {
+        baseTop = state.base;
+      }
+    }
+
+    if (!alreadyApplied && !state.applied) {
+      const stockTop = stockPortraitTop();
+      if (Number.isFinite(stockTop) && portrait[0] > stockTop + 30) {
+        baseTop = stockTop;
+        alreadyApplied = true;
+      }
+    }
+
+    if (!alreadyApplied) {
+      const reserved = portrait.slice();
+      reserved[0] = baseTop + 60;
+      if (!writeInsetsToConfig(config, "portraitLayoutInsets", reserved)) {
+        return null;
+      }
+      baseTop = portrait[0];
+    }
+
+    writeInsetState(baseTop, true);
+    applyPageLayout();
+    return { top: Math.max(0, Math.round(baseTop)) };
   }
 
   const layoutReservation = prepareLayoutReservation();

@@ -22,7 +22,8 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - Off by default
   - Tap the label to edit; the edited text is saved while Cyanide is running
   - Hides on the lock screen and when the first Home Screen page is not current
-  - Copies the root layout configuration and reserves 60pt for the label, like native Atria
+  - Adds 60pt to the live first-page layout top inset and stores the base inset
+  - Restores the inset when disabled
   - Falls back to a 10pt anchor above the first visible icon/widget if the layout config cannot be read
   - Can show the Weather conditions image
 
@@ -42,15 +43,16 @@ field and writes edited text to SpringBoard's `NSUserDefaults` under
 `xiaohejsAtriaWelcomeText`. The label is hidden while SpringBoard reports the
 screen locked and when the first Home Screen page is not the current page.
 
-Primary loading path mirrors native Atria's `_atriaEnsureNativeLayout`: it reads
-`portraitLayoutInsets`/`landscapeLayoutInsets` from the stock root layout
-configuration through KVC, converts the value to bytes with `NSMutableData` and
-back through `NSValue`, adds 60pt to both top insets, copies the config, creates
-`SBIconListFlowExtendedLayout`, wraps it in
-`SBHCustomIconListLayoutProvider`, and sets that provider on the first
-`SBIconListView`. The label is then placed at the original top inset with a 50pt
-height, matching Atria's `topInset += 60` reservation. Disabling the tweak
-restores the stock provider.
+Primary loading path: it reads `portraitLayoutInsets` from the live first-page
+layout configuration through KVC, converts the value to bytes with
+`NSMutableData` and back through `NSValue`, and adds 60pt to the top inset in
+place. The original top inset is saved under `xiaohejsAtriaInsetBase` and an
+applied flag under `xiaohejsAtriaInsetApplied` so repeated runs do not
+accumulate 60pt and disabling can restore the base. The label is then placed at
+the original top inset with a 50pt height, matching Atria's `topInset += 60`
+reservation. If a provider-created layout was left from an earlier build, the
+script detects the extra 60pt by comparing against the stock provider and uses
+the stock top as the base.
 
 Fallback path: if the layout config cannot be read, a vertical Auto Layout
 constraint places the label 10pt above the first visible
