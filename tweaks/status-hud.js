@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.status-hud
 // @repo-name Cyanide Status HUD
 // @repo-description Always-on-top CPU/RAM/network/FPS HUD. CPU/RAM/network read from Cyanide's built-in StatBar; FPS measured in SpringBoard.
-// @repo-version 1.0.4
+// @repo-version 1.0.5
 // @repo-author @xiaohejs
 // @repo-symbol speedometer
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides the label with alpha 0). FPS uses a SpringBoard CADisplayLink that pauses while the screen is off/locked. Position is an English name.
+// @repo-compatibilityNote One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides the label with alpha 0). FPS uses a SpringBoard CADisplayLink. Position uses nine selectable switches.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | hudEnabled | Show status HUD | false
@@ -17,7 +17,15 @@
 // @param: switch | hudShowTemp | Show battery temperature | false
 // @param: switch | hudUseNative | Read metrics from built-in StatBar | true
 // @param: switch | hudHideNative | Hide built-in StatBar while HUD runs | true
-// @param: text | hudAnchor | Position (Top Left, Top Center, Top Right, Middle Left, Center, Middle Right, Bottom Left, Bottom Center, Bottom Right) | Top Left
+// @param: switch | hudPosTopLeft | Position: Top Left | true
+// @param: switch | hudPosTopCenter | Position: Top Center | false
+// @param: switch | hudPosTopRight | Position: Top Right | false
+// @param: switch | hudPosMiddleLeft | Position: Middle Left | false
+// @param: switch | hudPosCenter | Position: Center | false
+// @param: switch | hudPosMiddleRight | Position: Middle Right | false
+// @param: switch | hudPosBottomLeft | Position: Bottom Left | false
+// @param: switch | hudPosBottomCenter | Position: Bottom Center | false
+// @param: switch | hudPosBottomRight | Position: Bottom Right | false
 // @param: color | hudTextColor | Text color | #FFFFFF
 // @param: color | hudBackground | Background color | #000000A0
 
@@ -147,32 +155,21 @@
     ? true : !!hudUseNative;
   const hideNative = typeof hudHideNative === "undefined"
     ? true : !!hudHideNative;
-  const anchorSetting = typeof hudAnchor === "undefined"
-    ? "Top Left" : String(hudAnchor);
-  let anchorKey = anchorSetting.trim().toLowerCase()
-    .replace(/[-_]+/g, " ")
-    .replace(/\s+/g, " ")
-    .replace(/^screen\s+/, "")
-    .replace(/\s+corner$/, "");
-  const anchorMap = {
-    "top left": 0, "topleft": 0, "left top": 0, "tl": 0,
-    "top center": 1, "topcentre": 1, "topcenter": 1,
-    "top middle": 1, "topmiddle": 1, "tc": 1,
-    "top right": 2, "topright": 2, "right top": 2, "tr": 2,
-    "middle left": 3, "middleleft": 3, "center left": 3,
-    "centerleft": 3, "centre left": 3, "centreleft": 3, "ml": 3,
-    "center": 4, "centre": 4, "middle": 4, "middle center": 4,
-    "middlecenter": 4, "middle centre": 4, "middlecentre": 4, "c": 4,
-    "middle right": 5, "middleright": 5, "center right": 5,
-    "centerright": 5, "centre right": 5, "centreright": 5, "mr": 5,
-    "bottom left": 6, "bottomleft": 6, "left bottom": 6, "bl": 6,
-    "bottom center": 7, "bottomcentre": 7, "bottomcenter": 7,
-    "bottom middle": 7, "bottommiddle": 7, "bc": 7,
-    "bottom right": 8, "bottomright": 8, "right bottom": 8, "br": 8
-  };
-  let placement = Object.prototype.hasOwnProperty.call(anchorMap, anchorKey)
-    ? anchorMap[anchorKey] : 0;
-  if (/^[0-8]$/.test(anchorKey)) placement = Number(anchorKey);
+  const positionSwitches = [
+    typeof hudPosTopLeft === "undefined" ? true : !!hudPosTopLeft,
+    typeof hudPosTopCenter === "undefined" ? false : !!hudPosTopCenter,
+    typeof hudPosTopRight === "undefined" ? false : !!hudPosTopRight,
+    typeof hudPosMiddleLeft === "undefined" ? false : !!hudPosMiddleLeft,
+    typeof hudPosCenter === "undefined" ? false : !!hudPosCenter,
+    typeof hudPosMiddleRight === "undefined" ? false : !!hudPosMiddleRight,
+    typeof hudPosBottomLeft === "undefined" ? false : !!hudPosBottomLeft,
+    typeof hudPosBottomCenter === "undefined" ? false : !!hudPosBottomCenter,
+    typeof hudPosBottomRight === "undefined" ? false : !!hudPosBottomRight
+  ];
+  let placement = 0;
+  for (let i = 0; i < positionSwitches.length; i++) {
+    if (positionSwitches[i]) placement = i;
+  }
   const textColorSetting = typeof hudTextColor === "undefined"
     ? "#FFFFFF" : hudTextColor;
   const backgroundSetting = typeof hudBackground === "undefined"
@@ -504,42 +501,10 @@
   setRemoteString(hudWindow, "setAccessibilityIdentifier:", meta);
   msgMain(hudWindow, "setHidden:", 0);
 
-  const backlightClass = r_class("SBBacklightController");
-  const lockScreenClass = r_class("SBLockScreenManager");
-
-  function screenIsOn() {
-    if (!isNil(backlightClass) &&
-        responds(backlightClass, "sharedInstance")) {
-      const backlight = msgMain(backlightClass, "sharedInstance");
-      if (!isNil(backlight) && responds(backlight, "screenIsOn")) {
-        return !!toInt(msgMain(backlight, "screenIsOn"));
-      }
-    }
-    if (!isNil(lockScreenClass) &&
-        responds(lockScreenClass, "sharedInstance")) {
-      const lock = msgMain(lockScreenClass, "sharedInstance");
-      if (!isNil(lock)) {
-        if (responds(lock, "isLocked") &&
-            toInt(msgMain(lock, "isLocked"))) return false;
-        if (responds(lock, "isUILocked") &&
-            toInt(msgMain(lock, "isUILocked"))) return false;
-      }
-    }
-    return true;
-  }
-
-  function setFpsPaused(paused) {
-    if (!isNil(fpsLink) && responds(fpsLink, "setPaused:")) {
-      msgMain(fpsLink, "setPaused:", paused ? 1 : 0);
-    }
-  }
-
   let metrics = { cpu: "", ram: "", net: "", temp: "" };
   let lastNativeHash = 0;
   let fps = null;
   let lastLabelText = "";
-  let screenWasOn = screenIsOn();
-  if (!screenWasOn) setFpsPaused(true);
 
   function emptyMetrics() {
     return { cpu: "", ram: "", net: "", temp: "" };
@@ -649,28 +614,6 @@
 
   let tick = 0;
   setInterval(() => {
-    const on = screenIsOn();
-    if (!on) {
-      if (screenWasOn) {
-        screenWasOn = false;
-        setFpsPaused(true);
-        lastFpsTime = Date.now();
-        log(TAG + " screen off: HUD updates paused");
-      }
-      return;
-    }
-    if (!screenWasOn) {
-      screenWasOn = true;
-      setFpsPaused(false);
-      if (!isNil(fpsSet) && responds(fpsSet, "removeAllObjects")) {
-        msgMain(fpsSet, "removeAllObjects");
-      }
-      lastFpsTime = Date.now();
-      fps = null;
-      readNativeMetrics();
-      updateLabelText();
-      log(TAG + " screen on: HUD updates resumed");
-    }
     tick++;
     readFps();
     if ((tick % 2) === 0) readNativeMetrics();
@@ -678,7 +621,6 @@
   }, 1000);
 
   log(TAG + " active; placement=" + placement +
-    " anchor=" + anchorSetting +
     " native=" + useNative + " hideNative=" + hideNative +
     " fpsLink=" + (isNil(fpsLink) ? 0 : 1) +
     " timer=1000ms");
