@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>環光 · 動態島 RGB 預覽</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#f3f5ff;background:radial-gradient(ellipse at 50% 12%,#1a1a34,transparent 54%),#090a10;font:15px system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;color-scheme:dark}
+main{width:min(440px,94vw);padding:26px 8px}
+header,footer,label,.row,.clock,.icons{display:flex;align-items:center;justify-content:space-between}
+header{margin:0 6px 23px}
+h1{font-size:25px;margin:3px 0;letter-spacing:.04em}
+small{font:600 11px ui-monospace,monospace;color:#b8b1ff;letter-spacing:.16em}
+button{font:inherit;color:inherit;border:none;border-radius:13px;background:#242634;cursor:pointer;padding:11px 15px;touch-action:manipulation}
+button:focus-visible{outline:2px solid #b7b6ff}
+#power{border-radius:24px;color:#a1ffdc;background:#15302d;font-size:13px}
+#power:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:7px}
+#power[aria-pressed=false]{background:#303140;color:#bbc0ce}
+.phone{height:213px;border:3px solid #61616d;box-shadow:inset 0 0 0 5px #06060a;position:relative;border-radius:56px 56px 20px 20px;overflow:hidden;background:radial-gradient(135% 115% at 100% 164%,#110f31 80%,#9887ff 81%,transparent 83%),radial-gradient(135% 100% at 0 160%,#141528 80%,#635fff 82%,transparent 85%),linear-gradient(158deg,#131521 20%,#27234b 52%,#8168fc 75%,#74ecff)}
+.clock{margin:26px 8% 0;font:bold 15px Arial;transition:opacity .2s}
+.icons{gap:6px}
+#island{position:absolute;width:100%;height:82px;top:0;left:0;background:none;padding:0}
+canvas{position:absolute;left:50%;top:41px;width:320px;height:120px;transform:translate(-50%,-50%);pointer-events:none}
+#halo{filter:blur(5px) saturate(170%)}
+#lens{position:absolute;top:36px;left:calc(50% + 40px);width:10px;height:10px;border-radius:100%;background:radial-gradient(circle at 36% 35%,#273254,#0d101e 35%,#050407 70%);box-shadow:0 0 0 1px #111}
+.wide .clock{opacity:0}
+.hint{position:absolute;top:98px;text-align:center;width:100%;font-size:13px;color:#f5f3ff;letter-spacing:.04em}
+.panel{margin:16px 0;background:#151620;border:1px solid #292b39;border-radius:24px;padding:19px}
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.themes button{background:#20222f;border:1px solid transparent;padding:11px 4px;font-size:14px}
+.themes button[aria-pressed=true]{border-color:#aaa3ff;background:#302d48}
+i{display:block;height:5px;border-radius:9px;width:70%;margin:0 auto 9px;background:linear-gradient(90deg,#ff3251,#ffdd4b,#4fff8b,#36d9ff,#6541ff,#fe51bf)}
+#ice i{background:linear-gradient(90deg,#32ffc4,#40ddff,#506aff,#cb79ff)}
+#dusk i{background:linear-gradient(90deg,#ff4c78,#ff9843,#ffe899,#c450ff)}
+label{margin:19px 0 6px;font-size:14px}
+output{color:#bcb9ff;font-variant-numeric:tabular-nums}
+input{width:100%;margin:0;accent-color:#b3acff;cursor:pointer;min-height:22px}
+.row{margin-top:17px;gap:10px}
+.row button{flex:1;font-size:14px}
+#play{background:#beb9ff;color:#171434;font-weight:650}
+footer{color:#a7a9bd;justify-content:center;font-size:12px;text-align:center}
+</style>
+<main>
+<header><div><small>ISLAND / RGB</small><h1>動態島環光</h1></div><button id="power" aria-pressed="true">已開啟</button></header>
+<section class="phone">
+<div class="clock">9:41<span class="icons"><svg width="44" height="14" viewBox="0 0 44 14" fill="white" aria-hidden="true"><path d="M0 13V9h3v4zm5 0V7h3v6zm5 0V4h3v9zm5 0V1h3v12z"/><rect x="23" y="2" width="18" height="10" rx="3" fill="none" stroke="white"/><rect x="25" y="4" width="14" height="6" rx="1"/><path d="M43 5v4" stroke="white" stroke-width="2"/></svg></span></div>
+<button id="island" aria-label="展開或收合動態島" aria-expanded="false"><canvas id="halo"></canvas><canvas id="ring"></canvas><span id="lens"></span></button>
+<div class="hint" id="hint">輕觸動態島，預覽展開效果</div>
+</section>
+<section class="panel">
+<div class="themes"><button id="rgb" aria-pressed="true"><i></i>彩虹</button><button id="ice" aria-pressed="false"><i></i>極光</button><button id="dusk" aria-pressed="false"><i></i>晚霞</button></div>
+<label for="period">每圈時間<output id="periodOut"></output></label>
+<input id="period" type="range" min="1" max="12" step=".5" value="4">
+<label for="size">光圈粗細<output id="sizeOut"></output></label>
+<input id="size" type="range" min="1" max="5" step=".5" value="2">
+<label for="glow">外發光<output id="glowOut"></output></label>
+<input id="glow" type="range" min="0" max="100" value="65">
+<div class="row"><button id="play">暫停</button><button id="reset">恢復預設</button></div>
+</section>
+<footer>瀏覽器模擬預覽 · 不會更動 iPhone 系統</footer>
+</main>
+<script>
+// IslandRGB | Canvas 2D
+(function (root) {
+  'use strict';
+  const colors = {
+    rgb: ['#ff3058','#ff8b31','#ffed4a','#42ff80','#1eeaff','#466aff','#ac52ff','#ff41cc'],
+    ice: ['#32ffc4','#40ddff','#506aff','#cb79ff','#4b88ff','#39dfff'],
+    dusk: ['#ff4c78','#ff9843','#ffe899','#ff7b58','#ff4785','#c450ff']
+  };
+  function palette(stops) {
+    const result = [];
+    for (let i=0; i<600; i++) {
+      const k=i*stops.length/600, j=Math.floor(k), a=stops[j], b=stops[(j+1)%stops.length];
+      result.push('rgb('+[1,3,5].map(p=>{
+        const u=parseInt(a.slice(p,p+2),16), v=parseInt(b.slice(p,p+2),16);
+        return Math.round(u+(v-u)*(k-j));
+      }).join(',')+')');
+    }
+    return result;
+  }
+  const ramps = Object.fromEntries(Object.entries(colors).map(([name,c])=>[name,palette(c)]));
+  // Travel clockwise at constant distance along both straights and semicircles.
+  function outline(w,h) {
+    const r=h/2, s=w-h, arc=Math.PI*r, length=2*(s+arc);
+    const points=[], n=Math.ceil(length*1.45);
+    for(let i=0;i<n;i++){
+      let d=i*length/n;
+      if(d<s) points.push([d-s/2,-r]);
+      else if(d<s+arc) {
+        const t=(d-s)/r;
+        points.push([s/2+r*Math.sin(t),-r*Math.cos(t)]);
+      } else if(d<2*s+arc) points.push([s/2-(d-s-arc),r]);
+      else {
+        const t=(d-2*s-arc)/r;
+        points.push([-s/2-r*Math.sin(t),r*Math.cos(t)]);
+      }
+    }
+    return points;
+  }
+  function create(canvas) {
+    const ctx=canvas.getContext('2d');
+    let key='', points;
+    return function draw({w=126,h=37,thickness=2,phase=0,theme='rgb',on=true}={}) {
+      const scale=Math.min(3,window.devicePixelRatio||1);
+      const width=Math.round(320*scale), height=Math.round(120*scale);
+      if(canvas.width!==width || canvas.height!==height) {
+        canvas.width=width; canvas.height=height;
+      }
+      ctx.setTransform(scale,0,0,scale,width/2,height/2);
+      ctx.clearRect(-161,-61,322,122);
+      const id=[w,h,thickness].join(':');
+      if(id!==key) {points=outline(w+thickness,h+thickness); key=id;}
+      if(on) {
+        const ramp=ramps[theme]||ramps.rgb;
+        const offset=Math.round((1-phase%1)*ramp.length);
+        ctx.lineCap='round'; ctx.lineWidth=thickness;
+        for(let i=0;i<points.length;i++) {
+          ctx.strokeStyle=ramp[(Math.floor(i*ramp.length/points.length)+offset)%ramp.length];
+          ctx.beginPath(); ctx.moveTo(...points[i]); ctx.lineTo(...points[(i+1)%points.length]); ctx.stroke();
+        }
+      }
+      ctx.beginPath();
+      ctx.arc((w-h)/2,0,h/2,-Math.PI/2,Math.PI/2);
+      ctx.arc(-(w-h)/2,0,h/2,Math.PI/2,3*Math.PI/2);
+      ctx.closePath(); ctx.fillStyle='#000'; ctx.fill();
+    };
+  }
+  root.IslandRGB={create};
+})(globalThis);
+</script>
+<script>
+const $=id=>document.getElementById(id), draw=IslandRGB.create($('ring')), halo=$('halo').getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let on=true, running=!reduce, theme='rgb', phase=0, wide=false, progress=0, last=0, frame=0;
+function render(){
+  const k=progress*progress*(3-2*progress), w=126+118*k;
+  draw({phase,theme,on,w,h:37+15*k,thickness:+$('size').value});
+  $('lens').style.left='calc(50% + '+(w/2-23)+'px)';
+  if($('halo').width!==$('ring').width) {
+    $('halo').width=$('ring').width; $('halo').height=$('ring').height;
+  }
+  halo.clearRect(0,0,halo.canvas.width,halo.canvas.height);
+  if(on && +$('glow').value) halo.drawImage($('ring'),0,0);
+}
+function tick(t){
+  frame=0;
+  const dt=last?Math.min(80,t-last):0; last=t;
+  if(on&&running) phase=(phase+dt/1000/+$('period').value)%1;
+  progress=Math.max(0,Math.min(1,progress+(wide?1:-1)*dt/270));
+  render(); schedule();
+}
+function schedule(){
+  if(!frame && ((on&&running)||progress!==Number(wide))) frame=requestAnimationFrame(tick);
+}
+function update(){
+  if(reduce) progress=Number(wide);
+  $('periodOut').textContent=$('period').value+' 秒';
+  $('sizeOut').textContent=$('size').value+' px';
+  $('glowOut').textContent=$('glow').value+'%';
+  $('halo').style.opacity=$('glow').value/100;
+  $('power').textContent=on?'已開啟':'已關閉';
+  $('power').setAttribute('aria-pressed',on);
+  $('play').textContent=running?'暫停':'播放';
+  $('play').disabled=!on;
+  $('island').setAttribute('aria-expanded',wide);
+  $('island').parentElement.classList.toggle('wide',wide);
+  $('hint').textContent=wide?'輕觸動態島，即可收合':'輕觸動態島，預覽展開效果';
+  for(const b of document.querySelectorAll('.themes button')) b.setAttribute('aria-pressed',theme===b.id);
+  last=0; render(); schedule();
+}
+for(const b of document.querySelectorAll('.themes button')) b.onclick=()=>{theme=b.id;update()};
+for(const s of document.querySelectorAll('input')) s.oninput=update;
+$('island').onclick=()=>{wide=!wide;update()};
+$('power').onclick=()=>{on=!on;update()};
+$('play').onclick=()=>{running=!running;update()};
+$('reset').onclick=()=>{
+  for(const s of document.querySelectorAll('input')) s.value=s.defaultValue;
+  wide=false; running=!reduce; on=true; theme='rgb'; phase=0; update();
+};
+update();
+if(location.hash==='#verify') {
+  const tests=[];
+  function check(ok,item){if(!ok) throw Error(item);tests.push(item)}
+  function sample(){
+    const c=$('ring'), ctx=c.getContext('2d'), data=ctx.getImageData(0,0,c.width,c.height).data;
+    let count=0, sig=0;
+    for(let i=0;i<data.length;i+=4) if(data[i]+data[i+1]+data[i+2]>90) {
+      count++; sig=(sig+data[i]*i+data[i+1])%1000000007;
+    }
+    return [count,sig];
+  }
+  if(running) $('play').click();
+  check(!running,'pause');
+  const start=sample();
+  check(start[0]>300,'visible');
+  phase=.22;render();check(sample()[1]!==start[1],'motion');
+  const colors=new Set();
+  for(const id of ['ice','dusk','rgb']) {$(id).click();colors.add(sample()[1])}
+  check(colors.size===3,'palettes');
+  $('island').click();progress=1;render();check(wide&&sample()[0]>start[0],'expand');
+  $('size').value=5;update();check(sample()[0]>start[0]*2,'width');
+  $('period').value=8;$('glow').value=0;update();
+  check($('periodOut').textContent.startsWith('8')&&$('halo').style.opacity==='0','controls');
+  $('power').click();check(sample()[0]===0,'off');
+  $('reset').click();progress=0;render();check(on&&!wide&&sample()[1]===start[1],'reset');
+  document.body.dataset.verified=tests.join(',');
+}
+</script>
+</html>
