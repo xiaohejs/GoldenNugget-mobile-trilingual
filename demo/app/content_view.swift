@@ -131,8 +131,8 @@ struct ContentView: View {
             return L("Force 120 Hz starts automatically. You can run it again below.",
                      "自动开启 120 Hz，也可以点击下方按钮再次执行。")
         case .done:
-            return L("120 Hz applied to apps and the Home Screen. Close open apps once; the app stays alive for logs.",
-                     "已对 App 和主屏幕开启 120 Hz；已打开的 App 请关闭重开；本 App 保持运行以便查看日志。")
+            return L("120 Hz applied to apps. Close open apps once; the app stays alive for logs.",
+                     "已对 App 开启 120 Hz；已打开的 App 请关闭重开；本 App 保持运行以便查看日志。")
         case .failed:
             return L("Run failed. Check the log and tap the button below to retry.",
                      "执行失败；查看日志后点击下方按钮重试。")
@@ -293,8 +293,8 @@ struct ContentView: View {
                     .foregroundStyle(screen120 ? green : .red)
             }
 
-            Text(L("Force 120 Hz runs through Terminus and applies to apps and the Home Screen. The app stays alive for logs.",
-                   "通过 Terminus 强制开启 120 Hz，套用到 App 和主屏幕；App 保持运行以便查看日志。"))
+            Text(L("Force 120 Hz runs through Terminus with Cyanide's defaults: Apps on, Home Screen off. The app stays alive for logs.",
+                   "通过 Terminus 以 Cyanide 预设开启 120 Hz：App 开、主屏幕关；App 保持运行以便查看日志。"))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -766,6 +766,24 @@ struct SettingsView: View {
                     Text("Custom Text")
                 } footer: {
                     Text("Shown under the Terminus title. Leave empty for the default. Maximum 28 characters.")
+                }
+
+                Section {
+                    HStack {
+                        Text("Apps")
+                        Spacer()
+                        Text("On").foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text("Home Screen")
+                        Spacer()
+                        Text("Off").foregroundStyle(.secondary)
+                    }
+                    Text("Uses Cyanide's Force 120 Hz defaults. The springboard-level Home Screen option is left stock.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Force 120 Hz")
                 }
 
                 Section {

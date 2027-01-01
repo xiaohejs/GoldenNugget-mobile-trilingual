@@ -2384,11 +2384,11 @@ static int RCDuoForce120OptionNumber(void)
 
 /*
  * Standalone copy of Cyanide's Force 120 Hz target session. The app's
- * QuartzCore knows the numeric CA_FORCE_120HZ option; the target gets the
- * same option through CASetDebugOption. FrontBoard's
+ * QuartzCore knows the numeric CA_FORCE_120HZ option. FrontBoard's
  * -[FBApplicationProcess _internalDebugEnvironmentVariables] is replaced
  * with objc_getAssociatedObject and the association returns a dictionary
- * containing CA_FORCE_120HZ=1. No code keeps running after this session.
+ * containing CA_FORCE_120HZ=1. As in Cyanide's default, Apps is enabled and
+ * the Home Screen option is left off. No code keeps running after this session.
  */
 static BOOL RCDuoRunForce120(
     RCDuoPACSigner *signer, uint64_t targetThread,
@@ -2396,8 +2396,8 @@ static BOOL RCDuoRunForce120(
     RCDuoExceptionMessage *pending, BOOL *pendingActive,
     uint64_t objcMsgSend, uint64_t buffer,
     size_t offsetForceClass, size_t offsetForceKey,
-    size_t offsetForceOne, uint64_t stringClass,
-    krw_log_block_t logger, NSError **error) {
+    size_t offsetForceOne, size_t offsetForceAssocGet,
+    uint64_t stringClass, krw_log_block_t logger, NSError **error) {
     const int option = RCDuoForce120OptionNumber();
     if (option < 0 ||
         UIScreen.mainScreen.maximumFramesPerSecond < 120) {
@@ -2424,10 +2424,26 @@ static BOOL RCDuoRunForce120(
         return NO;
     }
 
+    // Match Cyanide's Force 120 Hz: resolve the replacement IMP with the
+    // target's own dlsym, not with an app-side address translated by slide.
+    // The target dlsym result is the address method_setImplementation expects.
+    uint64_t dlsymFn = (uint64_t)(uintptr_t)dlsym(
+        RTLD_DEFAULT, "dlsym");
     uint64_t targetAssocGet = 0;
-    if (!RCDuoTranslateSharedCacheAddress(
-            signer, assocGetFn, YES, &targetAssocGet, error,
-            @"force120-assoc-get")) return NO;
+    if (dlsymFn) {
+        uint64_t dlsymArgs[2] = {
+            (uint64_t)-2, buffer + offsetForceAssocGet,
+        };
+        if (!RCDuoRemoteDispatch(signer, targetThread,
+                targetOriginalOptions, exceptionPort, pending, pendingActive,
+                dlsymFn, dlsymArgs, 2, NULL, 0, &targetAssocGet,
+                logger, error, @"force120-dlsym")) return NO;
+    }
+    if (!targetAssocGet) {
+        if (error) *error = RCError(181,
+            @"Force 120 Hz target symbol was unavailable");
+        return NO;
+    }
 
     uint64_t mutableDictionaryClass = RCDuoClass(
         signer, "NSMutableDictionary");
@@ -2590,42 +2606,10 @@ static BOOL RCDuoRunForce120(
         return NO;
     }
 
-    void *quartz = dlopen(
-        "/System/Library/Frameworks/QuartzCore.framework/QuartzCore",
-        RTLD_NOW);
-    uint64_t caGetFn = quartz ? (uint64_t)(uintptr_t)dlsym(
-        quartz, "CAGetDebugOption") : 0;
-    uint64_t caSetFn = quartz ? (uint64_t)(uintptr_t)dlsym(
-        quartz, "CASetDebugOption") : 0;
-    if (!caGetFn || !caSetFn) {
-        if (error) *error = RCError(191,
-            @"Force 120 Hz QuartzCore option functions were unavailable");
-        return NO;
-    }
-    arguments[0] = (uint64_t)option;
-    uint64_t enabled = 0;
-    if (!RCDuoRemoteDispatch(signer, targetThread, targetOriginalOptions,
-            exceptionPort, pending, pendingActive, caGetFn, arguments, 1,
-            NULL, 0, &enabled, logger, error,
-            @"force120-ca-get")) return NO;
-    if (!(enabled & 1)) {
-        arguments[0] = (uint64_t)option;
-        arguments[1] = 1;
-        if (!RCDuoRemoteDispatch(signer, targetThread,
-                targetOriginalOptions, exceptionPort, pending, pendingActive,
-                caSetFn, arguments, 2, NULL, 0, NULL, logger, error,
-                @"force120-ca-set") ||
-            !RCDuoRemoteDispatch(signer, targetThread,
-                targetOriginalOptions, exceptionPort, pending, pendingActive,
-                caGetFn, arguments, 1, NULL, 0, &enabled, logger, error,
-                @"force120-ca-verify") || !(enabled & 1)) {
-            if (error) *error = RCError(192,
-                @"Force 120 Hz could not enable the SpringBoard display option");
-            return NO;
-        }
-    }
-
-    RCLog(logger, @"[120HZ] apps=1 ok=1 springboard=1 ok=1 option=%d",
+    // Cyanide's Force 120 Hz defaults: Apps on, Home Screen off. The Home
+    // Screen CA option is the extra setting that made this standalone build
+    // different from the working Cyanide tweak, so leave it at stock here.
+    RCLog(logger, @"[120HZ] apps=1 ok=1 springboard=0 ok=1 option=%d",
           option);
 
     if (!RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,
@@ -2786,6 +2770,7 @@ static BOOL RCDuoRunOverlay(
     RC_DUO_APPEND_TEXT(offsetForceClass, "FBApplicationProcess");
     RC_DUO_APPEND_TEXT(offsetForceKey, "CA_FORCE_120HZ");
     RC_DUO_APPEND_TEXT(offsetForceOne, "1");
+    RC_DUO_APPEND_TEXT(offsetForceAssocGet, "objc_getAssociatedObject");
 #undef RC_DUO_APPEND_TEXT
     if (length > sizeof(table)) return NO;
 
@@ -2821,8 +2806,8 @@ static BOOL RCDuoRunOverlay(
     if (progress) progress(2);
     return RCDuoRunForce120(signer, targetThread, targetOriginalOptions,
         exceptionPort, pending, pendingActive, objcMsgSend, buffer,
-        offsetForceClass, offsetForceKey, offsetForceOne, stringClass,
-        logger, error);
+        offsetForceClass, offsetForceKey, offsetForceOne,
+        offsetForceAssocGet, stringClass, logger, error);
 
     uint64_t app = 0, windows = 0, host = 0, scene = 0, window = 0;
     if (!RCDuoRemoteMessage(signer, targetThread, targetOriginalOptions,

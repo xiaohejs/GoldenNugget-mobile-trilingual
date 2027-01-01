@@ -1267,7 +1267,8 @@ static int rc_force120_option_number(void)
 // class devices.
 static BOOL rc_run_force120(rc_session *s, uint64_t buf,
                             size_t offClass, size_t offKey, size_t offOne,
-                            uint64_t strCls, uint64_t dictCls)
+                            size_t offAssocGet, uint64_t strCls,
+                            uint64_t dictCls)
 {
     const int option = rc_force120_option_number();
     if (option < 0 ||
@@ -1286,16 +1287,19 @@ static BOOL rc_run_force120(rc_session *s, uint64_t buf,
         RTLD_DEFAULT, "class_getClassMethod");
     uint64_t methodSetFn = (uint64_t)(uintptr_t)dlsym(
         RTLD_DEFAULT, "method_setImplementation");
-    void *quartz = dlopen(
-        "/System/Library/Frameworks/QuartzCore.framework/QuartzCore",
-        RTLD_NOW);
-    uint64_t caGetFn = quartz ? (uint64_t)(uintptr_t)dlsym(
-        quartz, "CAGetDebugOption") : 0;
-    uint64_t caSetFn = quartz ? (uint64_t)(uintptr_t)dlsym(
-        quartz, "CASetDebugOption") : 0;
+    uint64_t dlsymFn = (uint64_t)(uintptr_t)dlsym(
+        RTLD_DEFAULT, "dlsym");
     if (!getClassFn || !assocGetFn || !assocSetFn ||
-        !classGetMethodFn || !methodSetFn || !caGetFn || !caSetFn) {
+        !classGetMethodFn || !methodSetFn || !dlsymFn) {
         DemoLogLine(@"[120HZ] legacy runtime functions were unavailable");
+        return NO;
+    }
+    // Cyanide resolves the replacement IMP from the target's own dlsym.
+    // Use that same target-local address instead of an app-side pointer.
+    uint64_t targetAssocGet = rc_session_call(s, dlsymFn,
+        (uint64_t[]){-2, buf + offAssocGet}, 2, 8000);
+    if (!targetAssocGet) {
+        DemoLogLine(@"[120HZ] legacy target symbol was unavailable");
         return NO;
     }
 
@@ -1355,7 +1359,7 @@ static BOOL rc_run_force120(rc_session *s, uint64_t buf,
         return NO;
     }
     uint64_t oldMethod = rc_session_call(s, methodSetFn,
-        (uint64_t[]){method, rc_callable_address(assocGetFn)}, 2, 8000);
+        (uint64_t[]){method, targetAssocGet}, 2, 8000);
     uint64_t current = rc_msg(s, fbClass,
         "_internalDebugEnvironmentVariables", 0, 0, 0, 0, 0);
     if (!oldMethod || current != variables) {
@@ -1363,22 +1367,10 @@ static BOOL rc_run_force120(rc_session *s, uint64_t buf,
         return NO;
     }
 
-    uint64_t enabled = rc_session_call(s, caGetFn,
-        (uint64_t[]){option}, 1, 8000);
-    if (!(enabled & 1)) {
-        rc_session_call(s, caSetFn, (uint64_t[]){option, 1}, 2, 8000);
-        enabled = rc_session_call(s, caGetFn,
-            (uint64_t[]){option}, 1, 8000);
-        if (!(enabled & 1)) {
-            DemoLogLine(@"[120HZ] legacy SpringBoard display option failed");
-            return NO;
-        }
-    }
-
     rc_msg(s, variables, "release", 0, 0, 0, 0, 0);
     if (createdStock) rc_msg(s, stock, "release", 0, 0, 0, 0, 0);
     DemoLogLine([NSString stringWithFormat:
-        @"[120HZ] legacy apps=1 ok=1 springboard=1 ok=1 option=%d",
+        @"[120HZ] legacy apps=1 ok=1 springboard=0 ok=1 option=%d",
         option]);
     return YES;
 }
@@ -1492,6 +1484,9 @@ int rc_run(void (^progress)(NSInteger stage))
     len += sizeof("CA_FORCE_120HZ");
     size_t offForceOne = len;
     strcpy(table + len, "1"); len += sizeof("1");
+    size_t offForceAssocGet = len;
+    strcpy(table + len, "objc_getAssociatedObject");
+    len += sizeof("objc_getAssociatedObject");
     if (len > RC_TABLE_MAX) return -1;
     int spills = (int)((len + RC_SPILL_BYTES - 1) / RC_SPILL_BYTES);
     NSLog(@"[rc] demo: table=%zu bytes spills=%d path=%s", len, spills, path);
@@ -1520,7 +1515,7 @@ int rc_run(void (^progress)(NSInteger stage))
 
     if (progress) progress(2);
     if (!rc_run_force120(&s, buf, offForceClass, offForceKey, offForceOne,
-                         strCls, dictCls)) {
+                         offForceAssocGet, strCls, dictCls)) {
         goto out;
     }
     ok = 1;
