@@ -1355,7 +1355,7 @@ static BOOL rc_run_force120(rc_session *s, uint64_t buf,
         return NO;
     }
     uint64_t oldMethod = rc_session_call(s, methodSetFn,
-        (uint64_t[]){method, assocGetFn}, 2, 8000);
+        (uint64_t[]){method, rc_callable_address(assocGetFn)}, 2, 8000);
     uint64_t current = rc_msg(s, fbClass,
         "_internalDebugEnvironmentVariables", 0, 0, 0, 0, 0);
     if (!oldMethod || current != variables) {
