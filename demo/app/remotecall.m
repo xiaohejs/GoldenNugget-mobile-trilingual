@@ -1,6 +1,7 @@
 // Legacy RemoteCall path used by the bundled Demo.
 
 #import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
 #import "krw_private.h"
 #import "rc_compat.h"
 #import "demo_target.h"
@@ -1241,6 +1242,147 @@ static uint64_t rc_msg(rc_session *s, uint64_t recv, const char *sel,
     return r;
 }
 
+extern void DemoLogLine(NSString *line);
+
+static int rc_force120_option_number(void)
+{
+    void *quartz = dlopen(
+        "/System/Library/Frameworks/QuartzCore.framework/QuartzCore",
+        RTLD_NOW);
+    const char *(*name)(unsigned) = quartz ?
+        (const char *(*)(unsigned))dlsym(
+            quartz, "CAGetDebugOptionEnvVariableName") : NULL;
+    for (unsigned i = 0; name && i < 1024; i++) {
+        const char *text = name(i);
+        if (text && strcmp(text, "CA_FORCE_120HZ") == 0) {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+// Force 120 Hz through the legacy 39-bit RemoteCall session. The same
+// CA_FORCE_120HZ option and FBApplicationProcess environment are used by the
+// Duo path; this version keeps the older session API for iPhone 13/14/15/16
+// class devices.
+static BOOL rc_run_force120(rc_session *s, uint64_t buf,
+                            size_t offClass, size_t offKey, size_t offOne,
+                            uint64_t strCls, uint64_t dictCls)
+{
+    const int option = rc_force120_option_number();
+    if (option < 0 ||
+        UIScreen.mainScreen.maximumFramesPerSecond < 120) {
+        DemoLogLine(@"[120HZ] this device does not offer 120 Hz");
+        return NO;
+    }
+
+    uint64_t getClassFn = (uint64_t)(uintptr_t)dlsym(
+        RTLD_DEFAULT, "objc_getClass");
+    uint64_t assocGetFn = (uint64_t)(uintptr_t)dlsym(
+        RTLD_DEFAULT, "objc_getAssociatedObject");
+    uint64_t assocSetFn = (uint64_t)(uintptr_t)dlsym(
+        RTLD_DEFAULT, "objc_setAssociatedObject");
+    uint64_t classGetMethodFn = (uint64_t)(uintptr_t)dlsym(
+        RTLD_DEFAULT, "class_getClassMethod");
+    uint64_t methodSetFn = (uint64_t)(uintptr_t)dlsym(
+        RTLD_DEFAULT, "method_setImplementation");
+    void *quartz = dlopen(
+        "/System/Library/Frameworks/QuartzCore.framework/QuartzCore",
+        RTLD_NOW);
+    uint64_t caGetFn = quartz ? (uint64_t)(uintptr_t)dlsym(
+        quartz, "CAGetDebugOption") : 0;
+    uint64_t caSetFn = quartz ? (uint64_t)(uintptr_t)dlsym(
+        quartz, "CASetDebugOption") : 0;
+    if (!getClassFn || !assocGetFn || !assocSetFn ||
+        !classGetMethodFn || !methodSetFn || !caGetFn || !caSetFn) {
+        DemoLogLine(@"[120HZ] legacy runtime functions were unavailable");
+        return NO;
+    }
+
+    uint64_t fbClass = rc_session_call(s, getClassFn,
+        (uint64_t[]){buf + offClass}, 1, 8000);
+    if (!fbClass) {
+        DemoLogLine(@"[120HZ] FBApplicationProcess was not found");
+        return NO;
+    }
+    const uint64_t launchSel = rc_sell(
+        "_internalDebugEnvironmentVariables");
+    const uint64_t stockSel = rc_sell("cyanideForce120Stock");
+    uint64_t keyString = rc_msg(s, strCls, "stringWithUTF8String:", 1,
+                                buf + offKey, 0, 0, 0);
+    uint64_t oneString = rc_msg(s, strCls, "stringWithUTF8String:", 1,
+                                buf + offOne, 0, 0, 0);
+    if (!keyString || !oneString) {
+        DemoLogLine(@"[120HZ] legacy strings were unavailable");
+        return NO;
+    }
+
+    uint64_t stock = rc_session_call(s, assocGetFn,
+        (uint64_t[]){fbClass, stockSel}, 2, 8000);
+    BOOL createdStock = NO;
+    if (!stock) {
+        uint64_t before = rc_msg(s, fbClass,
+            "_internalDebugEnvironmentVariables", 0, 0, 0, 0, 0);
+        stock = rc_msg(s, dictCls, "new", 0, 0, 0, 0, 0);
+        if (!stock) {
+            DemoLogLine(@"[120HZ] legacy stock dictionary failed");
+            return NO;
+        }
+        createdStock = YES;
+        if (before) {
+            rc_msg(s, stock, "addEntriesFromDictionary:", 1, before,
+                   0, 0, 0);
+        }
+        rc_session_call(s, assocSetFn,
+            (uint64_t[]){fbClass, stockSel, stock, 0x301}, 4, 8000);
+    }
+
+    uint64_t variables = rc_msg(s, dictCls, "new", 0, 0, 0, 0, 0);
+    if (!variables) {
+        DemoLogLine(@"[120HZ] legacy environment dictionary failed");
+        return NO;
+    }
+    rc_msg(s, variables, "addEntriesFromDictionary:", 1, stock, 0, 0, 0);
+    rc_msg(s, variables, "setObject:forKey:", 2, oneString, keyString,
+           0, 0);
+    rc_session_call(s, assocSetFn,
+        (uint64_t[]){fbClass, launchSel, variables, 0x301}, 4, 8000);
+
+    uint64_t method = rc_session_call(s, classGetMethodFn,
+        (uint64_t[]){fbClass, launchSel}, 2, 8000);
+    if (!method) {
+        DemoLogLine(@"[120HZ] legacy launch method was unavailable");
+        return NO;
+    }
+    uint64_t oldMethod = rc_session_call(s, methodSetFn,
+        (uint64_t[]){method, assocGetFn}, 2, 8000);
+    uint64_t current = rc_msg(s, fbClass,
+        "_internalDebugEnvironmentVariables", 0, 0, 0, 0, 0);
+    if (!oldMethod || current != variables) {
+        DemoLogLine(@"[120HZ] legacy launch method verification failed");
+        return NO;
+    }
+
+    uint64_t enabled = rc_session_call(s, caGetFn,
+        (uint64_t[]){option}, 1, 8000);
+    if (!(enabled & 1)) {
+        rc_session_call(s, caSetFn, (uint64_t[]){option, 1}, 2, 8000);
+        enabled = rc_session_call(s, caGetFn,
+            (uint64_t[]){option}, 1, 8000);
+        if (!(enabled & 1)) {
+            DemoLogLine(@"[120HZ] legacy SpringBoard display option failed");
+            return NO;
+        }
+    }
+
+    rc_msg(s, variables, "release", 0, 0, 0, 0, 0);
+    if (createdStock) rc_msg(s, stock, "release", 0, 0, 0, 0, 0);
+    DemoLogLine([NSString stringWithFormat:
+        @"[120HZ] legacy apps=1 ok=1 springboard=1 ok=1 option=%d",
+        option]);
+    return YES;
+}
+
 // --- SpringBoard overlay demo ----------------------------------------------
 //
 // Argument data is planted with setjmp(): the exception reply controls
@@ -1306,8 +1448,9 @@ int rc_run(void (^progress)(NSInteger stage))
     uint64_t numCls = rc_nsclass("NSNumber");
     uint64_t animCls = rc_nsclass("CABasicAnimation");
     uint64_t timingCls = rc_nsclass("CAMediaTimingFunction");
+    uint64_t dictCls = rc_nsclass("NSMutableDictionary");
     if (!appCls || !winCls || !imgCls || !ivCls || !strCls || !numCls ||
-        !animCls) {
+        !animCls || !dictCls) {
         NSLog(@"[rc] demo: class resolution failed");
         return -1;
     }
@@ -1341,6 +1484,14 @@ int rc_run(void (^progress)(NSInteger stage))
     strcpy(table + len, "3.2"); len += sizeof("3.2");
     size_t offStar = len;
     strcpy(table + len, "star.fill"); len += sizeof("star.fill");
+    size_t offForceClass = len;
+    strcpy(table + len, "FBApplicationProcess");
+    len += sizeof("FBApplicationProcess");
+    size_t offForceKey = len;
+    strcpy(table + len, "CA_FORCE_120HZ");
+    len += sizeof("CA_FORCE_120HZ");
+    size_t offForceOne = len;
+    strcpy(table + len, "1"); len += sizeof("1");
     if (len > RC_TABLE_MAX) return -1;
     int spills = (int)((len + RC_SPILL_BYTES - 1) / RC_SPILL_BYTES);
     NSLog(@"[rc] demo: table=%zu bytes spills=%d path=%s", len, spills, path);
@@ -1366,6 +1517,14 @@ int rc_run(void (^progress)(NSInteger stage))
             (uint64_t[]){buf + (uint64_t)i * RC_SPILL_STRIDE}, 1, data, 10,
             8000);
     }
+
+    if (progress) progress(2);
+    if (!rc_run_force120(&s, buf, offForceClass, offForceKey, offForceOne,
+                         strCls, dictCls)) {
+        goto out;
+    }
+    ok = 1;
+    goto out;
 
     uint64_t app = rc_msg(&s, appCls, "sharedApplication", 0, 0, 0, 0, 0);
     uint64_t wins = rc_msg(&s, app, "windows", 0, 0, 0, 0, 0);

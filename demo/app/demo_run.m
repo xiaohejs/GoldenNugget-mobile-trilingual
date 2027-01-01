@@ -10,6 +10,35 @@
 
 #import <QuartzCore/QuartzCore.h>
 #import <mach-o/loader.h>
+#import <sys/sysctl.h>
+
+static DemoLogSink gDemoLogSink;
+static NSLock *gDemoLogSinkLock;
+
+static void DemoEnsureLogSinkLock(void)
+{
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        gDemoLogSinkLock = [[NSLock alloc] init];
+    });
+}
+
+void DemoSetLogSink(DemoLogSink sink)
+{
+    DemoEnsureLogSinkLock();
+    [gDemoLogSinkLock lock];
+    gDemoLogSink = sink ? [sink copy] : nil;
+    [gDemoLogSinkLock unlock];
+}
+
+static void DemoNotifyLog(NSString *line)
+{
+    DemoEnsureLogSinkLock();
+    [gDemoLogSinkLock lock];
+    DemoLogSink sink = gDemoLogSink;
+    [gDemoLogSinkLock unlock];
+    if (sink) sink(line);
+}
 
 static void DemoLog(NSString *line)
 {
@@ -28,10 +57,41 @@ static void DemoLog(NSString *line)
 
     NSData *data = [[line stringByAppendingString:@"\n"]
         dataUsingEncoding:NSUTF8StringEncoding];
-    @try {
-        [handle writeData:data];
-    } @catch (__unused NSException *exception) {
+    @synchronized (handle) {
+        @try {
+            [handle writeData:data];
+            [handle synchronizeFile];
+        } @catch (__unused NSException *exception) {
+        }
     }
+    DemoNotifyLog(line);
+}
+
+void DemoLogLine(NSString *line)
+{
+    if (line.length == 0) return;
+    DemoLog(line);
+}
+
+static NSString *DemoSysctlString(const char *name)
+{
+    size_t size = 0;
+    if (sysctlbyname(name, NULL, &size, NULL, 0) != 0 || size == 0)
+        return @"?";
+    NSMutableData *data = [NSMutableData dataWithLength:size];
+    if (sysctlbyname(name, data.mutableBytes, &size, NULL, 0) != 0)
+        return @"?";
+    return [NSString stringWithUTF8String:data.bytes] ?: @"?";
+}
+
+NSString *DemoDeviceMachine(void)
+{
+    return DemoSysctlString("hw.machine");
+}
+
+NSString *DemoDeviceBuild(void)
+{
+    return DemoSysctlString("kern.osversion");
 }
 
 static char gDemoSnowTextPath[512] = {0};

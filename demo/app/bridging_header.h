@@ -5,6 +5,18 @@
 /// Documents folder so SpringBoard can load them by path during RemoteCall.
 void DemoPrepareSnowAssets(void);
 
+/// Live UI log sink. The sink is called on the emitting thread; the UI hops
+/// to the main queue. Passing nil removes the sink.
+typedef void (^DemoLogSink)(NSString * _Nonnull line);
+void DemoSetLogSink(DemoLogSink _Nullable sink);
+
+/// Append one line to Documents/Demo.log and the live UI sink.
+void DemoLogLine(NSString * _Nonnull line);
+
+/// Device/build metadata for the status cards.
+NSString * _Nonnull DemoDeviceMachine(void);
+NSString * _Nonnull DemoDeviceBuild(void);
+
 // UI phases reported to SwiftUI. Keep in sync with content_view.swift.
 typedef NS_ENUM(NSInteger, DemoPhase) {
     DemoPhaseIdle = 0,
