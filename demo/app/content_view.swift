@@ -474,30 +474,6 @@ struct ContentView: View {
             .buttonStyle(.plain)
             .disabled(!buttonEnabled)
 
-            if phase == .done {
-                Button {
-                    presentRespring()
-                } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: "arrow.clockwise")
-                        Text(L("Respring", "注销"))
-                    }
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(primaryText.opacity(0.82))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .background(controlFill)
-                    .clipShape(RoundedRectangle(cornerRadius: 10,
-                                                style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10,
-                                         style: .continuous)
-                            .stroke(borderColor, lineWidth: 1)
-                    )
-                }
-                .buttonStyle(.plain)
-            }
-
             Text("Powered by Terminus · Custom by @xiaohejs")
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.secondary)
