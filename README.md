@@ -25,7 +25,7 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - Tap-to-edit; 2-second visibility/save timer only
   - Withdrawn experimental builds 1.0.5–1.0.8 remain under `experiments/` and are
     not part of `repotweaks.json`
-- **Cyanide Status HUD** (`xiaohejs.status-hud`) 1.0.7
+- **Cyanide Status HUD** (`xiaohejs.status-hud`) 1.0.8
   - One JS, always-on-top status overlay; off by default
   - CPU, RAM, network and optional battery temperature
   - FPS measured with a SpringBoard `CADisplayLink`
@@ -86,6 +86,14 @@ CADisplayLink callbacks can arrive; the FPS counter is then read. This is the
 JS equivalent of Cyanide's native live-tweak pump. Cyanide's **Keep app alive
 in background** (Keep Alive) must remain enabled: without it iOS can suspend
 Cyanide and the JS timer cannot update the HUD window.
+
+1.0.8 also looks for the optional native bridge global
+`r_hud_metrics_json()` (present in the custom Cyanide 2.0.14 build in the
+`js-metrics-bridge` branch). It returns a JSON snapshot with `cpu`, `ram`,
+`temp`, `netDown`, and `netUp`, sourced from Cyanide's native
+host_statistics/getifaddrs/IOKit code. When present, the JS HUD uses that
+bridge instead of scanning for the retired StatBar label; on stock Cyanide the
+bridge is absent and CPU/RAM/NET/TEMP remain `--`.
 
 ### Status HUD parameters
 

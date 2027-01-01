@@ -1,7 +1,7 @@
 // @repo-id xiaohejs.status-hud
 // @repo-name Cyanide Status HUD
 // @repo-description Always-on-top CPU/RAM/network/FPS HUD. CPU/RAM/network read from Cyanide's built-in StatBar; FPS measured in SpringBoard.
-// @repo-version 1.0.7
+// @repo-version 1.0.8
 // @repo-author @xiaohejs
 // @repo-symbol speedometer
 // @repo-minIOS 27.0
@@ -155,6 +155,7 @@
     ? true : !!hudUseNative;
   const hideNative = typeof hudHideNative === "undefined"
     ? true : !!hudHideNative;
+  let hudBridgeAvailable = typeof r_hud_metrics_json === "function";
   const positionSwitches = [
     typeof hudPosTopLeft === "undefined" ? true : !!hudPosTopLeft,
     typeof hudPosTopCenter === "undefined" ? false : !!hudPosTopCenter,
@@ -533,6 +534,58 @@
     return out;
   }
 
+  function formatBridgeNet(kb) {
+    if (!isFinite(kb) || kb < 0) kb = 0;
+    if (kb < 1024) return String(Math.round(kb)) + "KB";
+    return String(Math.round(kb / 1024)) + "MB";
+  }
+
+  function readBridgeMetrics() {
+    if (!hudBridgeAvailable) return false;
+    if (!useNative) {
+      metrics = emptyMetrics();
+      return true;
+    }
+    let snapshot;
+    try {
+      snapshot = r_hud_metrics_json();
+    } catch (e) {
+      hudBridgeAvailable = false;
+      log(TAG + " native metrics bridge failed: " + String(e));
+      return false;
+    }
+    let raw = {};
+    try {
+      raw = JSON.parse(String(snapshot || "{}")) || {};
+    } catch (e) {
+      hudBridgeAvailable = false;
+      log(TAG + " native metrics bridge returned invalid JSON");
+      return false;
+    }
+    const cpu = Number(raw.cpu);
+    const ram = Number(raw.ram);
+    const temp = Number(raw.temp);
+    const netDown = Number(raw.netDown);
+    const netUp = Number(raw.netUp);
+    metrics = emptyMetrics();
+    if (isFinite(cpu) && cpu >= 0) {
+      metrics.cpu = String(Math.round(cpu)) + "%";
+    }
+    if (isFinite(ram) && ram > 0) {
+      metrics.ram = ram < 1
+        ? (ram * 1024).toFixed(2) + "MB"
+        : ram.toFixed(2) + "GB";
+    }
+    if (isFinite(netDown) || isFinite(netUp)) {
+      metrics.net = "\u2193" + formatBridgeNet(netDown) +
+        " \u2191" + formatBridgeNet(netUp);
+    }
+    if (isFinite(temp) && temp > 0) {
+      metrics.temp = temp.toFixed(2) + "\u00B0C";
+    }
+    return true;
+  }
+
   function readNativeMetrics() {
     if (!useNative) {
       metrics = emptyMetrics();
@@ -662,11 +715,16 @@
     setRemoteString(label, "setText:", text);
   }
 
-  readNativeMetrics();
-  const nativeInfo = findNativeStatBar();
-  log(TAG + " native StatBar " +
-    (nativeInfo && !nativeInfo.hidden ? "detected" :
-      "not found; CPU/RAM/NET will show --"));
+  if (hudBridgeAvailable) {
+    readBridgeMetrics();
+    log(TAG + " native metrics bridge detected (CPU/RAM/NET/TEMP)");
+  } else {
+    readNativeMetrics();
+    const nativeInfo = findNativeStatBar();
+    log(TAG + " native StatBar " +
+      (nativeInfo && !nativeInfo.hidden ? "detected" :
+        "not found; CPU/RAM/NET will show --"));
+  }
   updateLabelText();
 
   let tick = 0;
@@ -674,7 +732,11 @@
     tick++;
     if (showFps) pumpMainRunLoopForFPS();
     readFps();
-    if ((tick % 2) === 0) readNativeMetrics();
+    if (hudBridgeAvailable) {
+      readBridgeMetrics();
+    } else if ((tick % 2) === 0) {
+      readNativeMetrics();
+    }
     updateLabelText();
   }, 1000);
 
