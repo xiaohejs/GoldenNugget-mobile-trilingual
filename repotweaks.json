@@ -1,0 +1,19 @@
+{
+  "repoName": "xiaohejs Tweaks",
+  "author": "xiaohejs",
+  "tweaks": [
+    {
+      "id": "xiaohejs.atria-home-layout",
+      "name": "Atria Home Screen Layout",
+      "description": "Atria-style Home Screen grid and icon labels for Cyanide Terminus. Off by default.",
+      "version": "1.0.1",
+      "author": "@xiaohejs",
+      "symbol": "square.grid.3x3.fill",
+      "minIOS": "27.0",
+      "maxIOS": "27.2.1",
+      "compatibilityNote": "Atria-style Home Screen layout subset; Cyanide Terminus on iOS 27.0-27.2.1.",
+      "unsupportedMessage": "Requires Cyanide Terminus on iOS 27.0-27.2.1.",
+      "scriptURL": "https://raw.githubusercontent.com/xiaohejs/Cyanide-RepoTweaks/refs/heads/main/tweaks/atria-home-layout.js"
+    }
+  ]
+}
