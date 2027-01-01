@@ -37,7 +37,7 @@ struct ContentView: View {
     @State private var didSeedLog = false
     @State private var device = DemoDeviceMachine()
     @State private var build = DemoDeviceBuild()
-    @State private var screen120 = UIScreen.mainScreen.maximumFramesPerSecond >= 120
+    @State private var screen120 = UIScreen.main.maximumFramesPerSecond >= 120
     @State private var showSettings = false
     @State private var customIcon: UIImage? = loadCustomIcon()
     @State private var autoStarted = false
