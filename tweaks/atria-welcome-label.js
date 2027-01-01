@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.atria-welcome-label
 // @repo-name Atria Welcome Label
 // @repo-description Editable Home Screen welcome label for Cyanide Terminus. JS approximation; off by default.
-// @repo-version 1.0.3
+// @repo-version 1.0.4
 // @repo-author @xiaohejs
 // @repo-symbol textformat
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote JS welcome label; reserves 60pt top space, hides on lock screen, can show a weather icon.
+// @repo-compatibilityNote JS welcome label; anchors above the first visible icon/widget, hides on lock screen, can show a weather icon.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | atriaWelcomeEnabled | Show editable welcome label | false
@@ -20,9 +20,9 @@
 // a UITextField to the first Home Screen page, lets the user tap and edit the
 // text, and saves changes to SpringBoard's NSUserDefaults while Cyanide is
 // running. It can also try to show the Weather conditions image as a left
-// view. Like native Atria, it tries to reserve 60pt of top layout space using
-// SBIconListView.additionalLayoutInsets (set through KVC with an NSValue) so
-// the label sits above widgets. It does not include Atria's native
+// view. The label is positioned immediately above the first visible Home
+// Screen icon view (including widgets) with Auto Layout, so it does not depend
+// on an unverified layout-inset change. It does not include Atria's native
 // temperature/location replacement or the native Atria editor.
 //
 // Default is OFF. `atriaWelcomeText` is used until the text is edited on the
@@ -74,66 +74,24 @@
     return;
   }
 
-  // 60pt is the same page-label reservation native Atria adds in
-  // MainLayout.xm (`if (showPageLabel) topInset += 60;`). QuickLoader's
-  // r_msg2 cannot pass UIEdgeInsets, so build an NSValue from bytes and set
-  // SBIconListView.additionalLayoutInsets through KVC instead.
-  const TOP60_INSETS_B64 = "AAAAAAAATkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
-  const ZERO_INSETS_B64 = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
-  const dataClass = r_class("NSData");
-  const valueClass = r_class("NSValue");
-
-  function setAdditionalTopInset(top) {
-    if (isNil(dataClass) || isNil(valueClass) ||
-        !responds(page, "setAdditionalLayoutInsets:")) {
-      return false;
-    }
-    const base64 = top === 0 ? ZERO_INSETS_B64 : TOP60_INSETS_B64;
-    const encoded = r_nsstr(base64);
-    const data = msgMain(dataClass, "dataWithBase64EncodedString:options:",
-      encoded, 0);
-    if (isNil(data)) return false;
-    const bytes = msgMain(data, "bytes");
-    const typeString = r_nsstr("{UIEdgeInsets=dddd}");
-    const type = msgMain(typeString, "UTF8String");
-    if (isNil(bytes) || isNil(type)) return false;
-    const value = msgMain(valueClass, "valueWithBytes:objCType:",
-      bytes, type);
-    if (isNil(value)) return false;
-    const key = r_nsstr("additionalLayoutInsets");
-    msgMain(page, "setValue:forKey:", value, key);
-    msgMain(page, "setNeedsLayout");
-    if (responds(page, "layoutIfNeeded")) msgMain(page, "layoutIfNeeded");
-    log(TAG + " additionalLayoutInsets top=" + top);
-    return true;
-  }
-
   function removeExistingLabel() {
-    let removed = 0;
-    if (!responds(page, "subviews")) return removed;
+    if (!responds(page, "subviews")) return;
     const subviews = msgMain(page, "subviews");
-    if (isNil(subviews) || !responds(subviews, "count")) return removed;
+    if (isNil(subviews) || !responds(subviews, "count")) return;
     const count = Math.max(0, Math.min(256, toInt(msgMain(subviews, "count"))));
     for (let i = 0; i < count; i++) {
       const view = msgMain(subviews, "objectAtIndex:", i);
       if (isNil(view)) continue;
       if (toInt(msgMain(view, "tag")) === TAG_VALUE) {
         msgMain(view, "removeFromSuperview");
-        removed++;
       }
     }
-    return removed;
   }
 
-  const removedExisting = removeExistingLabel();
+  removeExistingLabel();
   if (!atriaWelcomeEnabled) {
-    if (removedExisting > 0) setAdditionalTopInset(0);
     log(TAG + " disabled: atriaWelcomeEnabled=false (default)");
     return;
-  }
-
-  if (!setAdditionalTopInset(60)) {
-    log(TAG + " additionalLayoutInsets was not available");
   }
 
   const textFieldClass = r_class("UITextField");
@@ -212,17 +170,63 @@
   const views = msgMain(dictionaryClass, "new");
   const viewKey = r_nsstr("welcome");
   const formatH = r_nsstr("H:|-16-[welcome]-16-|");
-  const formatV = r_nsstr("V:|-" + topInset + "-[welcome(50)]");
   if (!isNil(views) && !isNil(viewKey)) {
     msgMain(views, "setObject:forKey:", field, viewKey);
     const constraintsH = msgMain(constraintClass,
         "constraintsWithVisualFormat:options:metrics:views:",
         formatH, 0, 0, views);
-    const constraintsV = msgMain(constraintClass,
-        "constraintsWithVisualFormat:options:metrics:views:",
-        formatV, 0, 0, views);
     if (!isNil(constraintsH)) msgMain(page, "addConstraints:", constraintsH);
-    if (!isNil(constraintsV)) msgMain(page, "addConstraints:", constraintsV);
+  }
+
+  function firstVisibleIconView() {
+    const arrays = ["visibleIconViews", "iconViews"];
+    for (const selector of arrays) {
+      if (!responds(page, selector)) continue;
+      const iconViews = msgMain(page, selector);
+      if (isNil(iconViews) || !responds(iconViews, "count")) continue;
+      const count = Math.max(0, Math.min(64,
+        toInt(msgMain(iconViews, "count"))));
+      if (!count) continue;
+      const first = msgMain(iconViews, "objectAtIndex:", 0);
+      if (!isNil(first) && responds(first, "topAnchor")) return first;
+    }
+    return 0;
+  }
+
+  function constrainAboveFirstIcon() {
+    const firstIcon = firstVisibleIconView();
+    if (isNil(firstIcon)) return false;
+    const iconViews = msgMain(dictionaryClass, "new");
+    const welcomeKey = r_nsstr("welcome");
+    const iconKey = r_nsstr("icon");
+    const verticalFormat = r_nsstr("V:[welcome]-10-[icon]");
+    if (isNil(iconViews) || isNil(welcomeKey) || isNil(iconKey)) return false;
+    msgMain(iconViews, "setObject:forKey:", field, welcomeKey);
+    msgMain(iconViews, "setObject:forKey:", firstIcon, iconKey);
+    const constraint = msgMain(constraintClass,
+      "constraintsWithVisualFormat:options:metrics:views:",
+      verticalFormat, 0, 0, iconViews);
+    if (isNil(constraint)) return false;
+    msgMain(page, "addConstraints:", constraint);
+    return true;
+  }
+
+  let verticalAnchored = constrainAboveFirstIcon();
+  let fallbackConstraints = 0;
+  if (!verticalAnchored) {
+    const formatV = r_nsstr("V:|-" + topInset + "-[welcome]");
+    const fallbackViews = msgMain(dictionaryClass, "new");
+    const fallbackKey = r_nsstr("welcome");
+    if (!isNil(fallbackViews) && !isNil(fallbackKey)) {
+      msgMain(fallbackViews, "setObject:forKey:", field, fallbackKey);
+      fallbackConstraints = msgMain(constraintClass,
+          "constraintsWithVisualFormat:options:metrics:views:",
+          formatV, 0, 0, fallbackViews);
+      if (!isNil(fallbackConstraints)) {
+        msgMain(page, "addConstraints:", fallbackConstraints);
+      }
+    }
+    log(TAG + " no visible icon view; using fallback top=" + topInset);
   }
 
   function addWeatherIcon() {
@@ -292,6 +296,14 @@
   let baseline = msgMain(field, "text");
   if (!isNil(baseline)) baseline = msgMain(baseline, "retain");
   setInterval(() => {
+    if (!verticalAnchored && constrainAboveFirstIcon()) {
+      verticalAnchored = true;
+      if (!isNil(fallbackConstraints)) {
+        msgMain(page, "removeConstraints:", fallbackConstraints);
+        fallbackConstraints = 0;
+      }
+      log(TAG + " anchored above first visible icon");
+    }
     syncVisibility();
     msgMain(page, "bringSubviewToFront:", field);
     if (isNil(baseline)) return;
