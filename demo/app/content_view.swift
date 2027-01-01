@@ -1,12 +1,19 @@
+import Combine
 import SwiftUI
 import UIKit
 
 private enum InfoSheet: String, Identifiable {
     case settings
+    case log
     case terminus
     case credits
 
     var id: String { rawValue }
+}
+
+private func Air120ReadLog() -> String {
+    let path = NSHomeDirectory() + "/Documents/Demo.log"
+    return (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
 }
 
 struct ContentView: View {
@@ -24,20 +31,22 @@ struct ContentView: View {
 
     @State private var phase: Phase = .idle
     @State private var activeSheet: InfoSheet?
+    @State private var logText = ""
+    @State private var autoStarted = false
 
     private let menuColor = Color(white: 0.25).opacity(0.45)
 
     private var status: String {
         switch phase {
         case .idle: return "READY"
-        case .failed: return "FAILED — REBOOT AND TRY AGAIN"
+        case .failed: return "FAILED — CHECK LOG"
         case .kaslr: return "DEFEATING KASLR..."
         case .exploit: return "RUNNING EXPLOIT..."
         case .find: return "FINDING SPRINGBOARD..."
         case .remote: return "REMOTE CALL 1/3"
         case .remote2: return "REMOTE CALL 2/3"
         case .remote3: return "REMOTE CALL 3/3"
-        case .done: return "DONE"
+        case .done: return "120 HZ ENABLED"
         }
     }
 
@@ -53,12 +62,19 @@ struct ContentView: View {
         }
     }
 
+    private var logTail: String {
+        let lines = logText.components(separatedBy: .newlines)
+            .filter { !$0.isEmpty }
+        let tail = lines.suffix(10)
+        return tail.isEmpty ? "Waiting for log..." : tail.joined(separator: "\n")
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .center, spacing: 9) {
-                Image(systemName: "snowflake")
-                    .font(.system(size: 34, weight: .bold))
-                Text("Air Snow")
+                Image(systemName: "speedometer")
+                    .font(.system(size: 32, weight: .bold))
+                Text("Air 120Hz")
                     .font(.system(size: 42, weight: .heavy,
                                   design: .rounded))
                     .lineLimit(1)
@@ -82,6 +98,10 @@ struct ContentView: View {
         VStack(spacing: 0) {
             actionRow(icon: "gearshape", title: "Settings") {
                 activeSheet = .settings
+            }
+            separator
+            actionRow(icon: "doc.text", title: "Log") {
+                activeSheet = .log
             }
             separator
             actionRow(icon: "terminal", title: "How It Works") {
@@ -119,16 +139,44 @@ struct ContentView: View {
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 20)
-            .frame(height: 68)
+            .frame(height: 64)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
+    private var logPanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("LIVE LOG")
+                    .font(.system(size: 11, weight: .semibold,
+                                  design: .monospaced))
+                    .tracking(1.4)
+                    .foregroundStyle(Color.white.opacity(0.55))
+                Spacer()
+                Text(status)
+                    .font(.system(size: 11, weight: .semibold,
+                                  design: .monospaced))
+                    .foregroundStyle(statusColor)
+            }
+            ScrollView {
+                Text(logTail)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(Color.white.opacity(0.78))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 2)
+            }
+        }
+        .frame(height: 150)
+        .padding(14)
+        .background(menuColor)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
     private var goButton: some View {
         Button(action: run) {
             HStack(spacing: 12) {
-                Image(systemName: "snowflake")
+                Image(systemName: "speedometer")
                     .font(.system(size: 16, weight: .medium))
                 Text("GO IT")
                     .font(.system(size: 18, weight: .semibold))
@@ -141,30 +189,6 @@ struct ContentView: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-    }
-
-    private var runningPanel: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            ProgressView()
-                .progressViewStyle(.circular)
-                .tint(.white)
-                .scaleEffect(1.15)
-            Text(status)
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-            Text("KEEP THIS APP OPEN")
-                .font(.system(size: 11, weight: .semibold,
-                              design: .monospaced))
-                .tracking(1.3)
-                .foregroundStyle(Color.white.opacity(0.5))
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(24)
-        .background(menuColor)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     var body: some View {
@@ -185,24 +209,24 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 0) {
                 header
 
-                if isEnabled {
-                    actionMenu
-                        .padding(.top, 26)
-                    Spacer(minLength: 20)
-                    if phase == .failed {
-                        Text(status)
-                            .font(.system(size: 13, weight: .semibold,
-                                          design: .monospaced))
-                            .foregroundStyle(statusColor)
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
-                            .padding(.bottom, 14)
-                    }
-                    goButton
-                } else {
-                    runningPanel
-                        .padding(.top, 26)
+                actionMenu
+                    .padding(.top, 24)
+
+                logPanel
+                    .padding(.top, 14)
+
+                Spacer(minLength: 14)
+
+                if phase == .failed {
+                    Text(status)
+                        .font(.system(size: 13, weight: .semibold,
+                                      design: .monospaced))
+                        .foregroundStyle(statusColor)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .padding(.bottom, 14)
                 }
+                goButton
             }
             .padding(.horizontal, 30)
             .padding(.top, 80)
@@ -213,9 +237,14 @@ struct ContentView: View {
         .toolbar(.hidden, for: .navigationBar)
         .preferredColorScheme(.dark)
         .sheet(item: $activeSheet) { sheet in
-            InfoSheetView(sheet: sheet)
+            InfoSheetView(sheet: sheet, logText: logText)
+        }
+        .onReceive(Timer.publish(every: 0.4, on: .main,
+                                 in: .common).autoconnect()) { _ in
+            logText = Air120ReadLog()
         }
         .onAppear {
+            logText = Air120ReadLog()
             if CommandLine.arguments.contains("--krw-self-test") {
                 phase = .kaslr
                 UIApplication.shared.isIdleTimerDisabled = true
@@ -240,8 +269,8 @@ struct ContentView: View {
                 }
                 return
             }
-            if CommandLine.arguments.contains("--auto-run") {
-                // Give the first frame a moment to render before starting.
+            if !autoStarted {
+                autoStarted = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                     run()
                 }
@@ -252,26 +281,14 @@ struct ContentView: View {
     private func run() {
         guard isEnabled else { return }
         phase = .kaslr
-        // Long exploit phases: keep the display from sleeping mid-run.
+        // Keep the display on while the standalone 120 Hz tweak runs.
         UIApplication.shared.isIdleTimerDisabled = true
-        DemoPrepareSnowAssets()
         RemoteCallRun { newPhase in
             DispatchQueue.main.async {
                 if let mapped = Phase(rawValue: Int(newPhase.rawValue)) {
                     phase = mapped
-                    if mapped == .failed {
+                    if mapped == .failed || mapped == .done {
                         UIApplication.shared.isIdleTimerDisabled = false
-                    } else if mapped == .done {
-                        // Drop to the Home Screen so the SpringBoard overlay
-                        // is what remains on screen, then exit the app.
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                            UIApplication.shared.perform(
-                                NSSelectorFromString("suspend"))
-                            DispatchQueue.main.asyncAfter(
-                                deadline: .now() + 0.5) {
-                                exit(0)
-                            }
-                        }
                     }
                 }
             }
@@ -281,11 +298,13 @@ struct ContentView: View {
 
 private struct InfoSheetView: View {
     let sheet: InfoSheet
+    let logText: String
     @Environment(\.dismiss) private var dismiss
 
     private var title: String {
         switch sheet {
         case .settings: return "Settings"
+        case .log: return "Log"
         case .terminus: return "How It Works"
         case .credits: return "Credits"
         }
@@ -311,6 +330,8 @@ private struct InfoSheetView: View {
                 switch sheet {
                 case .settings:
                     settingsContent
+                case .log:
+                    logContent
                 case .terminus:
                     terminusContent
                 case .credits:
@@ -326,31 +347,41 @@ private struct InfoSheetView: View {
 
     private var settingsContent: some View {
         VStack(alignment: .leading, spacing: 14) {
-            infoRow("MODE", "Snowflake")
-            infoRow("COLUMNS", "8")
-            infoRow("LAYERS", "8")
-            infoRow("FALL", "16 s")
-            infoRow("SPIN", "32 s")
-            Text("Locked to the verified snow configuration.")
+            infoRow("FORCE 120 HZ", "Apps + Home Screen")
+            infoRow("SETTING", "CA_FORCE_120HZ")
+            infoRow("TARGET", "SpringBoard")
+            infoRow("STATUS", "Applied automatically")
+            Text("Close open apps once before checking 120 Hz. A respring restores the stock value.")
                 .font(.system(size: 12, weight: .regular))
                 .foregroundStyle(Color.white.opacity(0.5))
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
+        }
+    }
+
+    private var logContent: some View {
+        ScrollView {
+            Text(logText.isEmpty ? "Waiting for log..." : logText)
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(Color.white.opacity(0.8))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
         }
     }
 
     private var terminusContent: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("SpringBoard target overlay")
+            Text("Standalone Force 120 Hz")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(.white)
-            Text("Air Snow uses KASLR recovery, kernel read/write and SpringBoard RemoteCall to install its overlay. The snowflakes animate with Core Animation above SpringBoard.")
+            Text("Air 120Hz runs the same CA_FORCE_120HZ setup as Cyanide's Force 120 Hz tweak. SpringBoard gets the setting directly, while newly launched apps receive it through FrontBoard's environment.")
                 .font(.system(size: 14, weight: .regular))
                 .foregroundStyle(Color.white.opacity(0.75))
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Terminus")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.top, 4)
+            Text("It is one-shot: nothing keeps running after the session. A respring restores stock. Apps that are already open keep their old rate until they are closed; iOS can still lower the rate for heat or Low Power Mode.")
+                .font(.system(size: 14, weight: .regular))
+                .foregroundStyle(Color.white.opacity(0.75))
+                .fixedSize(horizontal: false, vertical: true)
             Text("Powered by Terminus · Custom by @xiaohejs")
                 .font(.system(size: 14, weight: .regular))
                 .foregroundStyle(Color.white.opacity(0.75))
@@ -362,6 +393,10 @@ private struct InfoSheetView: View {
             Text("Powered by Terminus · Custom by @xiaohejs")
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.white)
+            Text("Force 120 Hz implementation based on Cyanide by kolbicz; original work by elixss and SamZong233.")
+                .font(.system(size: 14, weight: .regular))
+                .foregroundStyle(Color.white.opacity(0.7))
+                .fixedSize(horizontal: false, vertical: true)
             Text("UI inspired by Dopamine by opa334.")
                 .font(.system(size: 14, weight: .regular))
                 .foregroundStyle(Color.white.opacity(0.7))
@@ -371,7 +406,7 @@ private struct InfoSheetView: View {
             Text("Terminus by the Revealer Team.")
                 .font(.system(size: 14, weight: .regular))
                 .foregroundStyle(Color.white.opacity(0.7))
-            Text("Version 2.0 (21)")
+            Text("Version 1.0 (1)")
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(Color.white.opacity(0.45))
                 .padding(.top, 6)
