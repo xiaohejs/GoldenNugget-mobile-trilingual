@@ -1,30 +1,35 @@
 // @repo-id xiaohejs.atria-welcome-label
 // @repo-name Atria Welcome Label
 // @repo-description Editable Home Screen welcome label for Cyanide Terminus. JS approximation; off by default.
-// @repo-version 1.0.0
+// @repo-version 1.0.1
 // @repo-author @xiaohejs
 // @repo-symbol textformat
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote JS welcome label; no native weather icon or native Atria editor.
+// @repo-compatibilityNote JS welcome label; hides on lock screen and can show a weather icon.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | atriaWelcomeEnabled | Show editable welcome label | false
 // @param: text | atriaWelcomeText | Welcome text | %GREETING%, user
+// @param: switch | atriaWelcomeWeather | Show weather icon | true
+// @param: slider | atriaWelcomeTop | Vertical position | 100 | 0-300
 
 // Atria-style Home Screen welcome label for Cyanide Terminus.
 //
 // This is a JavaScript approximation of jinsb Atria's welcome label. It adds
 // a UITextField to the first Home Screen page, lets the user tap and edit the
 // text, and saves changes to SpringBoard's NSUserDefaults while Cyanide is
-// running. It does not include Atria's native weather image, native
-// temperature/location replacement, or the native Atria editor.
+// running. It can also try to show the Weather conditions image as a left
+// view. It does not include Atria's native temperature/location replacement
+// or the native Atria editor.
 //
 // Default is OFF. `atriaWelcomeText` is used until the text is edited on the
 // Home Screen. After that, the edited value is stored under
 // "xiaohejsAtriaWelcomeText" and takes precedence over the setting.
-// Cyanide must stay alive for the save timer. A respring removes the label;
-// run the tweak again to add it back.
+// The label is hidden while SpringBoard reports locked and when the first
+// Home Screen page is not the current page. Cyanide must stay alive for the
+// save and visibility timer. A respring removes the label; run the tweak
+// again to add it back.
 
 (() => {
   const TAG = "[AtriaWelcome]";
@@ -93,11 +98,18 @@
   const defaultsClass = r_class("NSUserDefaults");
   const constraintClass = r_class("NSLayoutConstraint");
   const dictionaryClass = r_class("NSMutableDictionary");
+  const imageViewClass = r_class("UIImageView");
+  const weatherClass = r_class("WALockscreenWidgetViewController");
+  const lockScreenClass = r_class("SBLockScreenManager");
   if (isNil(textFieldClass) || isNil(defaultsClass) ||
       isNil(constraintClass) || isNil(dictionaryClass)) {
     log(TAG + " required UIKit classes unavailable");
     return;
   }
+
+  let topInset = Number(atriaWelcomeTop);
+  if (!Number.isFinite(topInset) || topInset < 0) topInset = 100;
+  topInset = Math.max(0, Math.min(300, Math.round(topInset)));
 
   let greeting = "Welcome";
   const hour = new Date().getHours();
@@ -133,7 +145,7 @@
   msgMain(field, "setText:", initialText);
   if (!isNil(fontClass) &&
       responds(fontClass, "preferredFontForTextStyle:")) {
-    const fontStyle = r_nsstr("UICTFontTextStyleHeadline");
+    const fontStyle = r_nsstr("UICTFontTextStyleTitle1");
     const font = msgMain(fontClass, "preferredFontForTextStyle:", fontStyle);
     if (!isNil(font)) msgMain(field, "setFont:", font);
   }
@@ -155,7 +167,7 @@
   const views = msgMain(dictionaryClass, "new");
   const viewKey = r_nsstr("welcome");
   const formatH = r_nsstr("H:|-16-[welcome]-16-|");
-  const formatV = r_nsstr("V:|-8-[welcome]");
+  const formatV = r_nsstr("V:|-" + topInset + "-[welcome(50)]");
   if (!isNil(views) && !isNil(viewKey)) {
     msgMain(views, "setObject:forKey:", field, viewKey);
     const constraintsH = msgMain(constraintClass,
@@ -168,25 +180,87 @@
     if (!isNil(constraintsV)) msgMain(page, "addConstraints:", constraintsV);
   }
 
+  function addWeatherIcon() {
+    if (atriaWelcomeWeather === false || isNil(weatherClass) ||
+        isNil(imageViewClass)) {
+      return;
+    }
+    let weather = msgMain(weatherClass, "alloc");
+    weather = msgMain(weather, "init");
+    if (isNil(weather)) return;
+    msg(weather, "updateWeather");
+    const conditionsImage = msg(weather, "_conditionsImage");
+    if (isNil(conditionsImage)) return;
+
+    let imageView = msgMain(imageViewClass, "alloc");
+    imageView = msgMain(imageView, "initWithImage:", conditionsImage);
+    if (isNil(imageView)) return;
+    msgMain(imageView, "setTranslatesAutoresizingMaskIntoConstraints:", 0);
+
+    const imageViews = msgMain(dictionaryClass, "new");
+    const imageKey = r_nsstr("weatherIcon");
+    const imageH = r_nsstr("H:[weatherIcon(30)]");
+    const imageV = r_nsstr("V:[weatherIcon(30)]");
+    if (!isNil(imageViews) && !isNil(imageKey)) {
+      msgMain(imageViews, "setObject:forKey:", imageView, imageKey);
+      const widthConstraint = msgMain(constraintClass,
+          "constraintsWithVisualFormat:options:metrics:views:",
+          imageH, 0, 0, imageViews);
+      const heightConstraint = msgMain(constraintClass,
+          "constraintsWithVisualFormat:options:metrics:views:",
+          imageV, 0, 0, imageViews);
+      if (!isNil(widthConstraint)) {
+        msgMain(imageView, "addConstraints:", widthConstraint);
+      }
+      if (!isNil(heightConstraint)) {
+        msgMain(imageView, "addConstraints:", heightConstraint);
+      }
+    }
+    msgMain(field, "setLeftView:", imageView);
+    msgMain(field, "setLeftViewMode:", 3);
+  }
+  addWeatherIcon();
+
+  function syncVisibility() {
+    let hidden = 0;
+    if (!isNil(lockScreenClass)) {
+      const lockScreen = msg(lockScreenClass, "sharedInstance");
+      if (!isNil(lockScreen)) {
+        let locked = 0;
+        if (responds(lockScreen, "isLocked")) {
+          locked = toInt(msgMain(lockScreen, "isLocked")) ? 1 : 0;
+        }
+        if (responds(lockScreen, "isUILocked")) {
+          locked = locked || (toInt(msgMain(lockScreen, "isUILocked")) ? 1 : 0);
+        }
+        if (locked) hidden = 1;
+      }
+    }
+    if (!hidden && responds(rootController, "currentIconListView")) {
+      const currentPage = msgMain(rootController, "currentIconListView");
+      if (!isNil(currentPage) && currentPage !== page) hidden = 1;
+    }
+    msgMain(field, "setHidden:", hidden);
+  }
+  syncVisibility();
+
   let baseline = msgMain(field, "text");
   if (!isNil(baseline)) baseline = msgMain(baseline, "retain");
-  if (!isNil(baseline)) {
-    setInterval(() => {
-      const current = msgMain(field, "text");
-      if (isNil(current)) return;
-      let equal = 0;
-      if (!isNil(baseline)) {
-        equal = toInt(msgMain(current, "isEqualToString:", baseline));
-      }
-      if (equal === 0 && !isNil(defaults) && !isNil(savedKey)) {
-        msgMain(defaults, "setObject:forKey:", current, savedKey);
-        const old = baseline;
-        baseline = msgMain(current, "retain");
-        if (!isNil(old)) msgMain(old, "release");
-      }
-    }, 500);
-  }
+  setInterval(() => {
+    syncVisibility();
+    if (isNil(baseline)) return;
+    const current = msgMain(field, "text");
+    if (isNil(current)) return;
+    const equal = toInt(msgMain(current, "isEqualToString:", baseline));
+    if (equal === 0 && !isNil(defaults) && !isNil(savedKey)) {
+      msgMain(defaults, "setObject:forKey:", current, savedKey);
+      const old = baseline;
+      baseline = msgMain(current, "retain");
+      if (!isNil(old)) msgMain(old, "release");
+    }
+  }, 500);
 
   log(TAG + " enabled: " + rawText.split("\n")[0] +
+    " top=" + topInset + " weather=" + (atriaWelcomeWeather !== false) +
     " (tap the label to edit; saved while Cyanide stays alive)");
 })();
