@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.status-hud
 // @repo-name Cyanide Status HUD
 // @repo-description Always-on-top CPU/RAM/network/FPS HUD. CPU/RAM/network read from Cyanide's built-in StatBar; FPS measured in SpringBoard.
-// @repo-version 1.0.3
+// @repo-version 1.0.4
 // @repo-author @xiaohejs
 // @repo-symbol speedometer
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides the label with alpha 0). FPS uses a SpringBoard CADisplayLink that pauses while the screen is off/locked. Position uses a 0-8 preset slider.
+// @repo-compatibilityNote One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides the label with alpha 0). FPS uses a SpringBoard CADisplayLink that pauses while the screen is off/locked. Position is an English name.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | hudEnabled | Show status HUD | false
@@ -17,7 +17,7 @@
 // @param: switch | hudShowTemp | Show battery temperature | false
 // @param: switch | hudUseNative | Read metrics from built-in StatBar | true
 // @param: switch | hudHideNative | Hide built-in StatBar while HUD runs | true
-// @param: slider | hudPlacement | Position (0左上 1上中 2右上 3左中 4居中 5右中 6左下 7下中 8右下) | 0 | 0-8
+// @param: text | hudAnchor | Position (Top Left, Top Center, Top Right, Middle Left, Center, Middle Right, Bottom Left, Bottom Center, Bottom Right) | Top Left
 // @param: color | hudTextColor | Text color | #FFFFFF
 // @param: color | hudBackground | Background color | #000000A0
 
@@ -147,9 +147,32 @@
     ? true : !!hudUseNative;
   const hideNative = typeof hudHideNative === "undefined"
     ? true : !!hudHideNative;
-  let placement = readNumber(
-    typeof hudPlacement === "undefined" ? 0 : hudPlacement, 0);
-  placement = clamp(Math.round(placement), 0, 8);
+  const anchorSetting = typeof hudAnchor === "undefined"
+    ? "Top Left" : String(hudAnchor);
+  let anchorKey = anchorSetting.trim().toLowerCase()
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^screen\s+/, "")
+    .replace(/\s+corner$/, "");
+  const anchorMap = {
+    "top left": 0, "topleft": 0, "left top": 0, "tl": 0,
+    "top center": 1, "topcentre": 1, "topcenter": 1,
+    "top middle": 1, "topmiddle": 1, "tc": 1,
+    "top right": 2, "topright": 2, "right top": 2, "tr": 2,
+    "middle left": 3, "middleleft": 3, "center left": 3,
+    "centerleft": 3, "centre left": 3, "centreleft": 3, "ml": 3,
+    "center": 4, "centre": 4, "middle": 4, "middle center": 4,
+    "middlecenter": 4, "middle centre": 4, "middlecentre": 4, "c": 4,
+    "middle right": 5, "middleright": 5, "center right": 5,
+    "centerright": 5, "centre right": 5, "centreright": 5, "mr": 5,
+    "bottom left": 6, "bottomleft": 6, "left bottom": 6, "bl": 6,
+    "bottom center": 7, "bottomcentre": 7, "bottomcenter": 7,
+    "bottom middle": 7, "bottommiddle": 7, "bc": 7,
+    "bottom right": 8, "bottomright": 8, "right bottom": 8, "br": 8
+  };
+  let placement = Object.prototype.hasOwnProperty.call(anchorMap, anchorKey)
+    ? anchorMap[anchorKey] : 0;
+  if (/^[0-8]$/.test(anchorKey)) placement = Number(anchorKey);
   const textColorSetting = typeof hudTextColor === "undefined"
     ? "#FFFFFF" : hudTextColor;
   const backgroundSetting = typeof hudBackground === "undefined"
@@ -655,6 +678,7 @@
   }, 1000);
 
   log(TAG + " active; placement=" + placement +
+    " anchor=" + anchorSetting +
     " native=" + useNative + " hideNative=" + hideNative +
     " fpsLink=" + (isNil(fpsLink) ? 0 : 1) +
     " timer=1000ms");
