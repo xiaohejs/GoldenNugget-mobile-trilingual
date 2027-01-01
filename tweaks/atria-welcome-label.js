@@ -1,18 +1,18 @@
 // @repo-id xiaohejs.atria-welcome-label
 // @repo-name Atria Welcome Label
 // @repo-description Safe JS welcome label prototype for Cyanide Terminus. No layout changes, no weather image. Off by default.
-// @repo-version 2.1.0
+// @repo-version 2.1.1
 // @repo-author @xiaohejs
 // @repo-symbol textformat
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote Safe JS prototype: user-positioned X/Y, custom color/text, 2s visibility/save timer, no layout changes.
+// @repo-compatibilityNote Safe JS prototype: default Y 50, custom X/Y/color/text, 2s visibility/save timer, no layout changes.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | atriaWelcomeEnabled | Show editable welcome label | false
 // @param: text | atriaWelcomeText | Welcome text | %GREETING%, user
 // @param: slider | atriaWelcomeX | Horizontal position | 16 | 0-300
-// @param: slider | atriaWelcomeY | Vertical position | 60 | 0-400
+// @param: slider | atriaWelcomePosY | Vertical position | 50 | 0-400
 // @param: color | atriaWelcomeColor | Text color | #FFFFFF
 
 // Safe Atria-style Home Screen welcome label prototype.
@@ -132,8 +132,9 @@
   if (!Number.isFinite(posX) || posX < 0) posX = 16;
   posX = Math.max(0, Math.min(300, Math.round(posX)));
 
-  let posY = Number(typeof atriaWelcomeY !== "undefined" ? atriaWelcomeY : 60);
-  if (!Number.isFinite(posY) || posY < 0) posY = 60;
+  let posY = Number(
+    typeof atriaWelcomePosY !== "undefined" ? atriaWelcomePosY : 50);
+  if (!Number.isFinite(posY) || posY < 0) posY = 50;
   posY = Math.max(0, Math.min(400, Math.round(posY)));
 
   let greeting = "Welcome";
