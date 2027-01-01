@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.status-hud
 // @repo-name Cyanide Status HUD
 // @repo-description Always-on-top CPU/RAM/network/FPS HUD. CPU/RAM/network read from Cyanide's built-in StatBar; FPS measured in SpringBoard.
-// @repo-version 1.0.2
+// @repo-version 1.0.3
 // @repo-author @xiaohejs
 // @repo-symbol speedometer
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides it visually). FPS uses a SpringBoard CADisplayLink that pauses while the screen is off/locked. Position uses a 0-8 preset slider.
+// @repo-compatibilityNote One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides the label with alpha 0). FPS uses a SpringBoard CADisplayLink that pauses while the screen is off/locked. Position uses a 0-8 preset slider.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | hudEnabled | Show status HUD | false
@@ -31,8 +31,9 @@
 //   in the JS context, so those native functions cannot be called directly.
 // - The native StatBar publishes its result as a UILabel (tag 99421) inside a
 //   dedicated SpringBoard UIWindow. This HUD reads that label, parses the
-//   values, hides the native window with alpha=0, and renders its own compact
-//   always-on-top UIWindow with custom X/Y, colors and toggles.
+//   values, hides the native label with alpha=0 (the window stays in the
+//   window list), and renders its own compact always-on-top UIWindow with
+//   placement, colors and toggles.
 // - FPS is measured independently with a real CADisplayLink installed in
 //   SpringBoard. Its target is an NSCountedSet; each frame adds the display-link
 //   object, and the JS timer reads countForObject: once per second. This counts
@@ -228,8 +229,8 @@
     return toInt(msgMain(win, "tag"));
   }
 
-  function setWindowAlpha(win, alpha) {
-    if (!isNil(win)) setKVC(win, "alpha", number(alpha));
+  function setViewAlpha(view, alpha) {
+    if (!isNil(view)) setKVC(view, "alpha", number(alpha));
   }
 
   function parseMeta(win) {
@@ -264,7 +265,7 @@
 
   function restoreNativeAlpha() {
     const info = findNativeStatBar();
-    if (info && !info.hidden) setWindowAlpha(info.window, 1);
+    if (info && !info.hidden) setViewAlpha(info.label, 1);
   }
 
   function cleanupOldHud() {
@@ -553,7 +554,7 @@
       lastNativeHash = 0;
       return;
     }
-    if (hideNative) setWindowAlpha(info.window, 0);
+    if (hideNative) setViewAlpha(info.label, 0);
     if (!responds(info.label, "text")) {
       metrics = emptyMetrics();
       lastNativeHash = 0;

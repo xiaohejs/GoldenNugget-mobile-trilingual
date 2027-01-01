@@ -25,13 +25,13 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - Tap-to-edit; 2-second visibility/save timer only
   - Withdrawn experimental builds 1.0.5–1.0.8 remain under `experiments/` and are
     not part of `repotweaks.json`
-- **Cyanide Status HUD** (`xiaohejs.status-hud`) 1.0.1
+- **Cyanide Status HUD** (`xiaohejs.status-hud`) 1.0.3
   - One JS, always-on-top status overlay; off by default
   - CPU, RAM, network and optional battery temperature
   - FPS measured with a SpringBoard `CADisplayLink`
   - Nine-corner position preset slider, text/background colors, per-item toggles
   - CPU/RAM/network data requires Cyanide's built-in StatBar to be enabled;
-    the HUD reads its label and hides the native window visually
+    the HUD reads its label and hides the native label visually
   - Pauses RemoteCall reads and the FPS display link while the screen is off;
     resumes and resets counters when the screen wakes
   - Keep Alive must stay enabled for the Cyanide app's JS timer to keep running
@@ -70,8 +70,8 @@ functions therefore cannot be called directly from a JS tweak.
 The Status HUD reads the built-in StatBar's result from its SpringBoard label
 (tag `99421`), parses the CPU/RAM/network/temperature values, and renders its
 own dedicated high-level `UIWindow`. When `hudHideNative` is enabled it sets the
-native window's alpha to 0 while keeping its label updating, so there is only
-one visible HUD.
+native **label's** alpha to 0 while keeping its window in the window list and
+its label updating, so there is only one visible HUD.
 
 The built-in StatBar must be enabled in Cyanide and configured to show CPU and
 network for those values to appear. If it is off, CPU/RAM/network show `--`;
