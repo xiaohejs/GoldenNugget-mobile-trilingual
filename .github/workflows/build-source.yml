@@ -3,7 +3,7 @@ name: Build Cyanide RepoTweaks feed
 on:
   push:
     branches:
-      - main
+      - cyanide-repotweaks
     paths:
       - "tweaks/**"
       - "source-config.json"

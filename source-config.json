@@ -1,7 +1,7 @@
 {
   "repoName": "xiaohejs Tweaks",
   "author": "xiaohejs",
-  "repository": "xiaohejs/Cyanide-RepoTweaks",
-  "branch": "main",
-  "baseURL": "https://raw.githubusercontent.com/xiaohejs/Cyanide-RepoTweaks/refs/heads/main"
+  "repository": "xiaohejs/GoldenNugget-mobile-trilingual",
+  "branch": "cyanide-repotweaks",
+  "baseURL": "https://raw.githubusercontent.com/xiaohejs/GoldenNugget-mobile-trilingual/refs/heads/cyanide-repotweaks"
 }

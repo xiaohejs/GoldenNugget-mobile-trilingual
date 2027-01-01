@@ -5,7 +5,7 @@ A public JavaScript tweak source for Cyanide Terminus **RepoTweaks Store**.
 Add this URL in Cyanide:
 
 ```text
-https://raw.githubusercontent.com/xiaohejs/Cyanide-RepoTweaks/refs/heads/main/repotweaks.json
+https://raw.githubusercontent.com/xiaohejs/GoldenNugget-mobile-trilingual/refs/heads/cyanide-repotweaks/repotweaks.json
 ```
 
 In Cyanide: **Sources → add source → paste URL → refresh**.
@@ -35,7 +35,7 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
 
 1. Drop a `.js` file in `tweaks/`.
 2. Add the metadata comments at the top of the file (see below).
-3. Commit and push to `main`.
+3. Commit and push to the `cyanide-repotweaks` branch.
 4. The GitHub Action regenerates `repotweaks.json` and commits it.
 5. Cyanide's Sources tab refresh picks up the new tweak.
 
@@ -97,18 +97,14 @@ If the feed does not change, the workflow does not create a commit.
 Raw GitHub URL (currently used):
 
 ```text
-https://raw.githubusercontent.com/xiaohejs/Cyanide-RepoTweaks/refs/heads/main/repotweaks.json
-```
-
-GitHub Pages URL (optional; enable Settings → Pages with `main` / root):
-
-```text
-https://xiaohejs.github.io/Cyanide-RepoTweaks/repotweaks.json
+https://raw.githubusercontent.com/xiaohejs/GoldenNugget-mobile-trilingual/refs/heads/cyanide-repotweaks/repotweaks.json
 ```
 
 The script URLs inside `repotweaks.json` use the raw URL from
-`source-config.json`. Both GitHub raw and Pages are HTTPS and work with
-Cyanide. Keep the source URL and the feed's `scriptURL` values consistent.
+`source-config.json`. If this feed is later moved to a dedicated repository,
+update `repository`, `branch` and `baseURL` in `source-config.json`; the Action
+then regenerates the script URLs. GitHub Pages is optional; the current branch
+feed does not require it.
 
 ## Notes and limits
 

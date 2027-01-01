@@ -13,7 +13,7 @@
       "maxIOS": "27.2.1",
       "compatibilityNote": "Atria-style Home Screen layout subset; Cyanide Terminus on iOS 27.0-27.2.1.",
       "unsupportedMessage": "Requires Cyanide Terminus on iOS 27.0-27.2.1.",
-      "scriptURL": "https://raw.githubusercontent.com/xiaohejs/Cyanide-RepoTweaks/refs/heads/main/tweaks/atria-home-layout.js"
+      "scriptURL": "https://raw.githubusercontent.com/xiaohejs/GoldenNugget-mobile-trilingual/refs/heads/cyanide-repotweaks/tweaks/atria-home-layout.js"
     }
   ]
 }
