@@ -25,7 +25,7 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - Tap-to-edit; 2-second visibility/save timer only
   - Withdrawn experimental builds 1.0.5–1.0.8 remain under `experiments/` and are
     not part of `repotweaks.json`
-- **Cyanide Status HUD** (`xiaohejs.status-hud`) 1.0.6
+- **Cyanide Status HUD** (`xiaohejs.status-hud`) 1.0.7
   - One JS, always-on-top status overlay; off by default
   - CPU, RAM, network and optional battery temperature
   - FPS measured with a SpringBoard `CADisplayLink`
@@ -78,11 +78,14 @@ still works. A retained CADisplayLink installed in SpringBoard appends each
 callback to an NSMutableArray; the JS timer reads and clears that count once
 per second, so 120Hz can be shown on ProMotion devices.
 
-The HUD's FPS display link is not paused or gated by screen state; it continues
-while SpringBoard is running and is reset with the FPS counter per tick.
-Cyanide's **Keep app alive in background** (Keep Alive) must remain enabled:
-without it iOS can suspend Cyanide and the JS timer cannot update the HUD window
-while it is still on screen.
+RepoTweaks JS timers run in Cyanide and do not keep SpringBoard's main run loop
+pumping. The HUD therefore builds a one-second future NSDate with
+NSDateComponents/NSCalendar and calls `[NSRunLoop.mainRunLoop runUntilDate:]`
+at the start of each tick. That runs SpringBoard's main loop so the
+CADisplayLink callbacks can arrive; the FPS counter is then read. This is the
+JS equivalent of Cyanide's native live-tweak pump. Cyanide's **Keep app alive
+in background** (Keep Alive) must remain enabled: without it iOS can suspend
+Cyanide and the JS timer cannot update the HUD window.
 
 ### Status HUD parameters
 

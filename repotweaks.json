@@ -32,7 +32,7 @@
       "id": "xiaohejs.status-hud",
       "name": "Cyanide Status HUD",
       "description": "Always-on-top CPU/RAM/network/FPS HUD. CPU/RAM/network read from Cyanide's built-in StatBar; FPS measured in SpringBoard.",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "author": "@xiaohejs",
       "symbol": "speedometer",
       "minIOS": "27.0",

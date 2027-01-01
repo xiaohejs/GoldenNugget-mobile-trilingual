@@ -1,7 +1,7 @@
 // @repo-id xiaohejs.status-hud
 // @repo-name Cyanide Status HUD
 // @repo-description Always-on-top CPU/RAM/network/FPS HUD. CPU/RAM/network read from Cyanide's built-in StatBar; FPS measured in SpringBoard.
-// @repo-version 1.0.6
+// @repo-version 1.0.7
 // @repo-author @xiaohejs
 // @repo-symbol speedometer
 // @repo-minIOS 27.0
@@ -574,6 +574,56 @@
     metrics = parseNativeStatBarText(text);
   }
 
+  let fpsPumpWarned = false;
+
+  // RepoTweaks timers live in Cyanide and do not keep SpringBoard's main run
+  // loop pumping. A CADisplayLink installed remotely therefore never fires.
+  // Pump SpringBoard's main run loop for one second before reading the frame
+  // counter. This is the JS equivalent of Cyanide's native live-loop pump.
+  function pumpMainRunLoopForFPS() {
+    if (isNil(fpsLink)) return false;
+    if (responds(fpsLink, "setPaused:")) {
+      msgMain(fpsLink, "setPaused:", 0);
+    }
+    const dateClass = r_class("NSDate");
+    const componentsClass = r_class("NSDateComponents");
+    const calendarClass = r_class("NSCalendar");
+    const runLoopClass = r_class("NSRunLoop");
+    if (isNil(dateClass) || isNil(componentsClass) ||
+        isNil(calendarClass) || isNil(runLoopClass)) {
+      if (!fpsPumpWarned) {
+        fpsPumpWarned = true;
+        log(TAG + " FPS pump unavailable: required Foundation classes missing");
+      }
+      return false;
+    }
+    const now = msgMain(dateClass, "date");
+    const componentsAlloc = msgMain(componentsClass, "alloc");
+    const components = isNil(componentsAlloc)
+      ? 0 : msgMain(componentsAlloc, "init");
+    const calendar = msgMain(calendarClass, "currentCalendar");
+    const runLoop = msgMain(runLoopClass, "mainRunLoop");
+    let future = 0;
+    if (!isNil(now) && !isNil(components) && !isNil(calendar)) {
+      msgMain(components, "setSecond:", 1);
+      future = msgMain(calendar, "dateByAddingComponents:toDate:options:",
+        components, now, 0);
+    }
+    if (!isNil(components)) msgMain(components, "release");
+    if (isNil(future) || isNil(runLoop) ||
+        !responds(runLoop, "runUntilDate:")) {
+      if (!fpsPumpWarned) {
+        fpsPumpWarned = true;
+        log(TAG + " FPS pump unavailable: could not build date/run loop");
+      }
+      return false;
+    }
+    // Blocks this JS tick for about one second while SpringBoard runs its
+    // main loop, letting the CADisplayLink callbacks arrive.
+    msgMain(runLoop, "runUntilDate:", future);
+    return true;
+  }
+
   function readFps() {
     if (isNil(fpsLink) || isNil(fpsSet) ||
         !responds(fpsSet, "count")) {
@@ -622,6 +672,7 @@
   let tick = 0;
   setInterval(() => {
     tick++;
+    if (showFps) pumpMainRunLoopForFPS();
     readFps();
     if ((tick % 2) === 0) readNativeMetrics();
     updateLabelText();
@@ -630,5 +681,5 @@
   log(TAG + " active; placement=" + placement +
     " native=" + useNative + " hideNative=" + hideNative +
     " fpsLink=" + (isNil(fpsLink) ? 0 : 1) +
-    " timer=1000ms");
+    " fpsPump=NSRunLoop timer=1000ms");
 })();
