@@ -18,16 +18,16 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - Cyanide Terminus / iOS 27.0–27.2.1
   - This is a JavaScript layout subset, not jinsb's native Atria tweak.
 - **Atria Welcome Label** (`xiaohejs.atria-welcome-label`)
-  - Safe prototype 2.0.0, off by default
+  - Safe prototype 2.0.1, off by default
   - **No** layout/provider/inset changes and **no** weather image
-  - Safe-area-top placement with Auto Layout
+  - Safe-area top + 60pt placement with Auto Layout
   - Tap-to-edit; 2-second visibility/save timer only
   - Withdrawn experimental builds 1.0.5–1.0.8 remain under `experiments/` and are
     not part of `repotweaks.json`
 
 The earlier layout-mutating builds were withdrawn after reports of lock-screen
 lag/freezing and incorrect placement. If an old override is installed, refresh
-the source, remove/uninstall it, and respring before enabling 2.0.0.
+the source, remove/uninstall it, and respring before enabling 2.0.1.
 
 ### Safe prototype parameters
 
@@ -35,8 +35,9 @@ the source, remove/uninstall it, and respring before enabling 2.0.0.
 - `atriaWelcomeText` — default `%GREETING%, user`
 - `atriaWelcomeTop` — fallback top offset if the safe-area guide is unavailable
 
-The label is placed at safe-area top rather than reserving Atria's 60pt grid
-space, so it may sit higher than native Atria. `%TEMPERATURE%` and `%LOCATION%`
+The label is placed 60pt below the safe-area top using the layout constraint's
+constant (set through KVC), rather than reserving Atria's 60pt grid space. It
+may still sit differently from native Atria. `%TEMPERATURE%` and `%LOCATION%`
 become `--` and `Unknown`. There is no weather image. Cyanide must stay alive for
 the 2-second visibility/save timer; a respring removes the label and it returns
 when the tweak runs again.

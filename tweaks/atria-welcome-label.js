@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.atria-welcome-label
 // @repo-name Atria Welcome Label
 // @repo-description Safe JS welcome label prototype for Cyanide Terminus. No layout changes, no weather image. Off by default.
-// @repo-version 2.0.0
+// @repo-version 2.0.1
 // @repo-author @xiaohejs
 // @repo-symbol textformat
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote Safe JS prototype: static safe-area placement, 2s visibility/save timer, no layout or provider changes.
+// @repo-compatibilityNote Safe JS prototype: safe-area+60pt placement, 2s visibility/save timer, no layout or provider changes.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | atriaWelcomeEnabled | Show editable welcome label | false
@@ -16,8 +16,8 @@
 // Safe Atria-style Home Screen welcome label prototype.
 //
 // Deliberately does NOT modify SBIconListView layout configuration, layout
-// providers, icon grid insets, or widget placement. The label is placed at the
-// page's safe-area top using Auto Layout. There is no weather image. The timer
+// providers, icon grid insets, or widget placement. The label is placed 60pt
+// below the page's safe-area top using Auto Layout. There is no weather image. The timer
 // is only 2 seconds and handles lock/page visibility plus saving edited text;
 // it does not bring the view to the front or change any layout.
 
@@ -176,6 +176,13 @@
     if (isNil(fieldTop) || isNil(safeTop)) return false;
     const constraint = msgMain(fieldTop, "constraintEqualToAnchor:", safeTop);
     if (isNil(constraint)) return false;
+    const numberClass = r_class("NSNumber");
+    if (!isNil(numberClass) && responds(constraint, "setValue:forKey:")) {
+      const gap = msgMain(numberClass, "numberWithInt:", 60);
+      if (!isNil(gap)) {
+        msgMain(constraint, "setValue:forKey:", gap, r_nsstr("constant"));
+      }
+    }
     msgMain(page, "addConstraint:", constraint);
     return true;
   }
