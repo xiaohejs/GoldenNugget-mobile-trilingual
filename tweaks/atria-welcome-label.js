@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.atria-welcome-label
 // @repo-name Atria Welcome Label
 // @repo-description Safe JS welcome label prototype for Cyanide Terminus. No layout changes, no weather image. Off by default.
-// @repo-version 2.1.4
+// @repo-version 2.1.5
 // @repo-author @xiaohejs
 // @repo-symbol textformat
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote Safe JS prototype: window-level overlay (above widgets), default X 16 / Y 20, custom X/Y/color/text, no layout changes.
+// @repo-compatibilityNote Safe JS prototype: page-only label above widgets via layer zPosition, default X 16 / Y 20, custom X/Y/color/text, no layout changes.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | atriaWelcomeEnabled | Show editable welcome label | false
@@ -18,12 +18,12 @@
 // Safe Atria-style Home Screen welcome label prototype.
 //
 // Deliberately does NOT modify SBIconListView layout configuration, layout
-// providers, icon grid insets, or widget placement. The label is added at the
-// window/root-view level so widgets cannot cover it, and is positioned by
-// user-controlled X/Y sliders (relative to the root view's safe-area top) with a
-// user-controlled text color. There is no weather image. The timer is only 2
-// seconds and handles lock/page visibility plus saving edited text; it does not
-// change any layout.
+// providers, icon grid insets, or widget placement. The label is a subview of
+// the first Home Screen page only (so it does not follow other pages); its
+// layer zPosition is raised so widget layers cannot cover it. Position and
+// color are user-controlled X/Y/color sliders. There is no weather image. The
+// timer is only 2 seconds and handles lock/page visibility plus saving edited
+// text; it does not change any layout.
 
 (() => {
   const TAG = "[AtriaWelcome]";
@@ -66,24 +66,11 @@
     return;
   }
 
-  let window = 0;
-  if (responds(page, "window")) {
-    window = msgMain(page, "window");
-  }
-  let windowRoot = 0;
-  if (!isNil(window) && responds(window, "rootViewController")) {
-    const rootViewController = msgMain(window, "rootViewController");
-    if (!isNil(rootViewController) && responds(rootViewController, "view")) {
-      windowRoot = msgMain(rootViewController, "view");
-    }
-  }
-  const labelParent = isNil(windowRoot)
-    ? (isNil(window) ? page : window)
-    : windowRoot;
+  const labelParent = page;
 
-  function removeLabelFrom(container) {
-    if (!responds(container, "subviews")) return;
-    const subviews = msgMain(container, "subviews");
+  function removeExistingLabel() {
+    if (!responds(page, "subviews")) return;
+    const subviews = msgMain(page, "subviews");
     if (isNil(subviews) || !responds(subviews, "count")) return;
     const count = Math.max(0, Math.min(256,
       toInt(msgMain(subviews, "count"))));
@@ -93,14 +80,6 @@
       if (toInt(msgMain(view, "tag")) === TAG_VALUE) {
         msgMain(view, "removeFromSuperview");
       }
-    }
-  }
-
-  function removeExistingLabel() {
-    removeLabelFrom(page);
-    if (!isNil(window)) removeLabelFrom(window);
-    if (labelParent !== page && labelParent !== window) {
-      removeLabelFrom(labelParent);
     }
   }
 
@@ -222,6 +201,21 @@
           r_sel("resignFirstResponder"), 0x80000);
   msgMain(labelParent, "addSubview:", field);
 
+  function raiseLabelLayer() {
+    if (!responds(field, "layer")) return false;
+    const layer = msgMain(field, "layer");
+    const numberClass = r_class("NSNumber");
+    if (isNil(layer) || isNil(numberClass) ||
+        !responds(layer, "setValue:forKey:")) {
+      return false;
+    }
+    const priority = msgMain(numberClass, "numberWithInt:", 10000);
+    if (isNil(priority)) return false;
+    msgMain(layer, "setValue:forKey:", priority, r_nsstr("zPosition"));
+    return true;
+  }
+  const layerRaised = raiseLabelLayer();
+
   function placeAtX() {
     if (!responds(labelParent, "leadingAnchor") ||
         !responds(field, "leadingAnchor")) {
@@ -329,7 +323,6 @@
   }, 2000);
 
   log(TAG + " safe prototype: active; x=" + posX + " y=" + posY +
-    " parent=" + (isNil(windowRoot) ? (isNil(window) ? "page" : "window")
-      : "window-root") +
+    " parent=page layerRaised=" + layerRaised +
     " safeY=" + safePlaced + " timer=2000ms; no layout changes");
 })();
