@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.atria-welcome-label
 // @repo-name Atria Welcome Label
 // @repo-description Editable Home Screen welcome label for Cyanide Terminus. JS approximation; off by default.
-// @repo-version 1.0.5
+// @repo-version 1.0.6
 // @repo-author @xiaohejs
 // @repo-symbol textformat
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote JS welcome label; reserves 60pt layout like native Atria, hides on lock screen, can show a weather icon.
+// @repo-compatibilityNote JS welcome label; uses SBHCustomIconListLayoutProvider like native Atria, hides on lock screen, can show a weather icon.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | atriaWelcomeEnabled | Show editable welcome label | false
@@ -20,10 +20,12 @@
 // a UITextField to the first Home Screen page, lets the user tap and edit the
 // text, and saves changes to SpringBoard's NSUserDefaults while Cyanide is
 // running. It can also try to show the Weather conditions image as a left
-// view. The primary path copies the stock root layout configuration, adds the
-// same 60pt topInset reservation used by native Atria (MainLayout.xm), and puts
-// the label at the original topInset. If the UIEdgeInsets values cannot be read
-// through JS, it falls back to anchoring above the first visible icon view.
+// view. The primary path mirrors native Atria's _atriaEnsureNativeLayout:
+// copies the stock root layout configuration, adds 60pt topInset, creates a new
+// SBIconListFlowExtendedLayout, wraps it in SBHCustomIconListLayoutProvider,
+// and assigns that provider to the SBIconListView. The label goes at the
+// original topInset. If the UIEdgeInsets values cannot be read through JS, it
+// falls back to anchoring above the first visible icon view.
 // It does not include Atria's native temperature/location replacement or the
 // native Atria editor.
 //
@@ -185,14 +187,19 @@
     return;
   }
 
-  function stockLayoutForPage() {
-    let provider = msg(manager, "listLayoutProvider");
-    if (isNil(provider) && responds(rootController, "rootFolderView")) {
+  function stockProviderForPage() {
+    if (responds(rootController, "rootFolderView")) {
       const rootView = msgMain(rootController, "rootFolderView");
       if (responds(rootView, "listLayoutProvider")) {
-        provider = msgMain(rootView, "listLayoutProvider");
+        const fromRootView = msgMain(rootView, "listLayoutProvider");
+        if (!isNil(fromRootView)) return fromRootView;
       }
     }
+    return msg(manager, "listLayoutProvider");
+  }
+
+  function stockLayoutForPage() {
+    const provider = stockProviderForPage();
     if (!responds(provider, "layoutForIconLocation:")) return 0;
     let location = 0;
     if (responds(page, "iconLocation")) {
@@ -203,9 +210,14 @@
   }
 
   function restoreStockLayout() {
-    const stockLayout = stockLayoutForPage();
-    if (isNil(stockLayout) || !responds(page, "setLayout:")) return false;
-    msgMain(page, "setLayout:", stockLayout);
+    const stockProvider = stockProviderForPage();
+    if (isNil(stockProvider) || !responds(page, "setLayoutProvider:")) {
+      return false;
+    }
+    msgMain(page, "setLayoutProvider:", stockProvider);
+    if (responds(page, "layoutIconsNow")) {
+      msgMain(page, "layoutIconsNow");
+    }
     msgMain(page, "setNeedsLayout");
     if (responds(page, "layoutIfNeeded")) msgMain(page, "layoutIfNeeded");
     return true;
@@ -280,12 +292,32 @@
         reservedLandscape);
     }
     const layoutClass = r_class("SBIconListFlowExtendedLayout");
-    if (isNil(layoutClass) || !responds(page, "setLayout:")) return null;
+    const providerClass = r_class("SBHCustomIconListLayoutProvider");
+    if (isNil(layoutClass) || isNil(providerClass) ||
+        !responds(page, "setLayoutProvider:")) {
+      return null;
+    }
     let layout = msgMain(layoutClass, "alloc");
     layout = msgMain(layout, "initWithLayoutConfiguration:", config);
     if (isNil(layout)) return null;
     msgMain(layout, "retain");
-    msgMain(page, "setLayout:", layout);
+
+    let location = 0;
+    if (responds(page, "iconLocation")) {
+      location = msgMain(page, "iconLocation");
+    }
+    if (isNil(location)) location = r_nsstr("SBIconLocationRoot");
+    const layouts = msgMain(dictionaryClass, "new");
+    if (isNil(layouts)) return null;
+    msgMain(layouts, "setObject:forKey:", layout, location);
+
+    let provider = msgMain(providerClass, "alloc");
+    provider = msgMain(provider,
+      "initWithListLayouts:defaultLayout:", layouts, stockLayout);
+    if (isNil(provider)) return null;
+    msgMain(provider, "retain");
+    msgMain(page, "setLayoutProvider:", provider);
+    if (responds(page, "layoutIconsNow")) msgMain(page, "layoutIconsNow");
     msgMain(page, "setNeedsLayout");
     if (responds(page, "layoutIfNeeded")) msgMain(page, "layoutIfNeeded");
     return { top: Math.max(0, Math.round(portrait[0])) };

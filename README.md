@@ -42,13 +42,15 @@ field and writes edited text to SpringBoard's `NSUserDefaults` under
 `xiaohejsAtriaWelcomeText`. The label is hidden while SpringBoard reports the
 screen locked and when the first Home Screen page is not the current page.
 
-Primary loading path: it reads `portraitLayoutInsets`/`landscapeLayoutInsets`
-from the stock root layout configuration through KVC, converts the value to
-bytes with `NSMutableData` and back through `NSValue`, adds 60pt to both top
-insets, copies the config, creates `SBIconListFlowExtendedLayout`, and assigns
-it to the first page. The label is then placed at the original top inset with a
-50pt height, matching Atria's `topInset += 60` reservation. Disabling the tweak
-restores the stock layout.
+Primary loading path mirrors native Atria's `_atriaEnsureNativeLayout`: it reads
+`portraitLayoutInsets`/`landscapeLayoutInsets` from the stock root layout
+configuration through KVC, converts the value to bytes with `NSMutableData` and
+back through `NSValue`, adds 60pt to both top insets, copies the config, creates
+`SBIconListFlowExtendedLayout`, wraps it in
+`SBHCustomIconListLayoutProvider`, and sets that provider on the first
+`SBIconListView`. The label is then placed at the original top inset with a 50pt
+height, matching Atria's `topInset += 60` reservation. Disabling the tweak
+restores the stock provider.
 
 Fallback path: if the layout config cannot be read, a vertical Auto Layout
 constraint places the label 10pt above the first visible
