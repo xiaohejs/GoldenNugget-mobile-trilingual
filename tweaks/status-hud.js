@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.status-hud
 // @repo-name Cyanide Status HUD
 // @repo-description Always-on-top CPU/RAM/network/FPS HUD. CPU/RAM/network read from Cyanide's built-in StatBar; FPS measured in SpringBoard.
-// @repo-version 1.0.0
+// @repo-version 1.0.1
 // @repo-author @xiaohejs
 // @repo-symbol speedometer
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides it visually). FPS uses a SpringBoard CADisplayLink.
+// @repo-compatibilityNote One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides it visually). FPS uses a SpringBoard CADisplayLink that pauses while the screen is off/locked.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | hudEnabled | Show status HUD | false
@@ -456,10 +456,42 @@
   setRemoteString(hudWindow, "setAccessibilityIdentifier:", meta);
   msgMain(hudWindow, "setHidden:", 0);
 
+  const backlightClass = r_class("SBBacklightController");
+  const lockScreenClass = r_class("SBLockScreenManager");
+
+  function screenIsOn() {
+    if (!isNil(backlightClass) &&
+        responds(backlightClass, "sharedInstance")) {
+      const backlight = msgMain(backlightClass, "sharedInstance");
+      if (!isNil(backlight) && responds(backlight, "screenIsOn")) {
+        return !!toInt(msgMain(backlight, "screenIsOn"));
+      }
+    }
+    if (!isNil(lockScreenClass) &&
+        responds(lockScreenClass, "sharedInstance")) {
+      const lock = msgMain(lockScreenClass, "sharedInstance");
+      if (!isNil(lock)) {
+        if (responds(lock, "isLocked") &&
+            toInt(msgMain(lock, "isLocked"))) return false;
+        if (responds(lock, "isUILocked") &&
+            toInt(msgMain(lock, "isUILocked"))) return false;
+      }
+    }
+    return true;
+  }
+
+  function setFpsPaused(paused) {
+    if (!isNil(fpsLink) && responds(fpsLink, "setPaused:")) {
+      msgMain(fpsLink, "setPaused:", paused ? 1 : 0);
+    }
+  }
+
   let metrics = { cpu: "", ram: "", net: "", temp: "" };
   let lastNativeHash = 0;
   let fps = null;
   let lastLabelText = "";
+  let screenWasOn = screenIsOn();
+  if (!screenWasOn) setFpsPaused(true);
 
   function emptyMetrics() {
     return { cpu: "", ram: "", net: "", temp: "" };
@@ -569,6 +601,28 @@
 
   let tick = 0;
   setInterval(() => {
+    const on = screenIsOn();
+    if (!on) {
+      if (screenWasOn) {
+        screenWasOn = false;
+        setFpsPaused(true);
+        lastFpsTime = Date.now();
+        log(TAG + " screen off: HUD updates paused");
+      }
+      return;
+    }
+    if (!screenWasOn) {
+      screenWasOn = true;
+      setFpsPaused(false);
+      if (!isNil(fpsSet) && responds(fpsSet, "removeAllObjects")) {
+        msgMain(fpsSet, "removeAllObjects");
+      }
+      lastFpsTime = Date.now();
+      fps = null;
+      readNativeMetrics();
+      updateLabelText();
+      log(TAG + " screen on: HUD updates resumed");
+    }
     tick++;
     readFps();
     if ((tick % 2) === 0) readNativeMetrics();

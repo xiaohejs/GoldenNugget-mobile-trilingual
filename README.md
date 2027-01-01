@@ -25,13 +25,16 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - Tap-to-edit; 2-second visibility/save timer only
   - Withdrawn experimental builds 1.0.5–1.0.8 remain under `experiments/` and are
     not part of `repotweaks.json`
-- **Cyanide Status HUD** (`xiaohejs.status-hud`)
+- **Cyanide Status HUD** (`xiaohejs.status-hud`) 1.0.1
   - One JS, always-on-top status overlay; off by default
   - CPU, RAM, network and optional battery temperature
   - FPS measured with a SpringBoard `CADisplayLink`
   - X/Y position sliders, text/background colors, per-item toggles
   - CPU/RAM/network data requires Cyanide's built-in StatBar to be enabled;
     the HUD reads its label and hides the native window visually
+  - Pauses RemoteCall reads and the FPS display link while the screen is off;
+    resumes and resets counters when the screen wakes
+  - Keep Alive must stay enabled for the Cyanide app's JS timer to keep running
   - No layout, icon, widget or provider changes
 
 The earlier layout-mutating builds were withdrawn after reports of lock-screen
@@ -74,6 +77,15 @@ The built-in StatBar must be enabled in Cyanide and configured to show CPU and
 network for those values to appear. If it is off, CPU/RAM/network show `--`;
 FPS still works. A CADisplayLink installed in SpringBoard counts real display
 frame callbacks for FPS, so 120Hz can be shown on ProMotion devices.
+
+The HUD polls `SBBacklightController.screenIsOn` once per second. While the
+screen is off it pauses the FPS display link and skips all native-label reads
+and pointer updates; when the screen wakes it unpauses the link, clears the
+frame counter and refreshes the metrics. This mirrors the built-in StatBar's
+screen-state gating and avoids leaving RemoteCall traffic queued through sleep.
+Cyanide's **Keep app alive in background** (Keep Alive) must remain enabled:
+without it iOS can suspend Cyanide and the JS timer cannot run while the HUD
+window is still on screen.
 
 ### Status HUD parameters
 
