@@ -1,0 +1,104 @@
+diff --git a/Cyanide/tweaks/QuickLoader.m b/Cyanide/tweaks/QuickLoader.m
+index 64e8be0..fbee7ef 100644
+--- a/Cyanide/tweaks/QuickLoader.m
++++ b/Cyanide/tweaks/QuickLoader.m
+@@ -6,6 +6,7 @@
+ 
+ #import "QuickLoader.h"
+ #import "RepoTweaks.h"
++#import "statbar.h"
+ #import "remote_objc.h"
+ #import "../TaskRop/RemoteCall.h"
+ #import "../SettingsViewController.h"
+@@ -723,6 +724,12 @@ bool quickloader_run_js_string(NSString *jsCode) {
+             return uint64_to_js(ptr);
+         };
+ 
++        // Native CPU/RAM/network/battery-temperature bridge for JS HUD tweaks.
++        context[@"r_hud_metrics_json"] = ^NSString*() {
++            if (!quickloader_generation_is_active(runGeneration)) return @"{}";
++            return statbar_hud_metrics_json() ?: @"{}";
++        };
++
+         log_user("[JS Engine] Executing user script...\n");
+         [context evaluateScript:jsCode];
+         if (context.exception || unsupportedPageZeroAttempted) {
+diff --git a/Cyanide/tweaks/RepoTweaks.m b/Cyanide/tweaks/RepoTweaks.m
+index 2fba823..bd9f08a 100644
+--- a/Cyanide/tweaks/RepoTweaks.m
++++ b/Cyanide/tweaks/RepoTweaks.m
+@@ -5,6 +5,7 @@
+ #import <JavaScriptCore/JavaScriptCore.h>
+ #import "RepoTweaks.h"
+ #import "QuickLoader.h"
++#import "statbar.h"
+ #import "remote_objc.h"
+ #import "../TaskRop/RemoteCall.h"
+ #import "../LogTextView.h"
+@@ -932,6 +933,12 @@ bool repotweaks_run_isolated_js(NSString *tweakID, NSString *tweakName, NSString
+             return repo_uint64_to_js(ptr);
+         };
+ 
++        // Native CPU/RAM/network/battery-temperature bridge for JS HUD tweaks.
++        context[@"r_hud_metrics_json"] = ^NSString*() {
++            if (!repotweaks_generation_is_active(runGeneration)) return @"{}";
++            return statbar_hud_metrics_json() ?: @"{}";
++        };
++
+         log_user("[RepoTweaks] Spawning sandbox for: %s\n", safeName.UTF8String);
+         [context evaluateScript:jsCode];
+         if (context.exception || unsupportedPageZeroAttempted) {
+diff --git a/Cyanide/tweaks/statbar.h b/Cyanide/tweaks/statbar.h
+index 173a608..56fbcdd 100644
+--- a/Cyanide/tweaks/statbar.h
++++ b/Cyanide/tweaks/statbar.h
+@@ -10,6 +10,13 @@
+ 
+ #import <stdbool.h>
+ 
++#ifdef __OBJC__
++#import <Foundation/Foundation.h>
++// Native metrics bridge for JS HUDs: CPU %, free RAM GB, battery temp C,
++// network down/up KB/s as a JSON object.
++NSString *statbar_hud_metrics_json(void);
++#endif
++
+ bool statbar_apply(bool celsius, bool showNet, bool showCPU, bool showLabels, bool networkOnly);
+ bool statbar_apply_in_session(bool celsius, bool showNet, bool showCPU, bool showLabels, bool networkOnly);
+ bool statbar_stop_in_session(void);
+diff --git a/Cyanide/tweaks/statbar.m b/Cyanide/tweaks/statbar.m
+index 3cd637e..7185475 100644
+--- a/Cyanide/tweaks/statbar.m
++++ b/Cyanide/tweaks/statbar.m
+@@ -911,6 +911,31 @@ recurse: {
+     }
+ }
+ 
++NSString *statbar_hud_metrics_json(void)
++{
++    double temp = read_battery_temp_c();
++    double cpu = read_cpu_percent();
++    double ram = read_free_ram_gb();
++    double downKB = 0.0;
++    double upKB = 0.0;
++    read_net_speed_kbps(&downKB, &upKB);
++    if (!isfinite(temp)) temp = -1.0;
++    if (!isfinite(cpu)) cpu = -1.0;
++    if (!isfinite(ram)) ram = -1.0;
++    if (!isfinite(downKB) || downKB < 0.0) downKB = 0.0;
++    if (!isfinite(upKB) || upKB < 0.0) upKB = 0.0;
++    NSDictionary *metrics = @{
++        @"cpu": @(cpu),
++        @"ram": @(ram),
++        @"temp": @(temp),
++        @"netDown": @(downKB),
++        @"netUp": @(upKB),
++    };
++    NSData *data = [NSJSONSerialization dataWithJSONObject:metrics options:0 error:nil];
++    if (!data) return @"{}";
++    return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"{}";
++}
++
+ bool statbar_apply_in_session(bool celsius, bool showNet, bool showCPU, bool showLabels, bool networkOnly)
+ {
+     gStatBarApplyTick++;
