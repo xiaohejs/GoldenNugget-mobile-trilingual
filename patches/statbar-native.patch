@@ -1,0 +1,616 @@
+diff --git a/Cyanide/SettingsViewController.h b/Cyanide/SettingsViewController.h
+index f9f86ab..47d523c 100644
+--- a/Cyanide/SettingsViewController.h
++++ b/Cyanide/SettingsViewController.h
+@@ -138,6 +138,8 @@ extern NSString * const kSettingsStatBarShowCPU;
+ extern NSString * const kSettingsStatBarShowLabels;
+ extern NSString * const kSettingsStatBarNetworkOnly;
+ extern NSString * const kSettingsStatBarRefreshRateSec;
++extern NSString * const kSettingsStatBarPosition;
++extern NSString * const kSettingsStatBarShowFPS;
+ 
+ extern NSString * const kSettingsNSBarEnabled;
+ extern NSString * const kSettingsNSBarPosition;
+diff --git a/Cyanide/SettingsViewController.m b/Cyanide/SettingsViewController.m
+index d65e9eb..fd53c1f 100644
+--- a/Cyanide/SettingsViewController.m
++++ b/Cyanide/SettingsViewController.m
+@@ -606,6 +606,8 @@ NSString * const kSettingsStatBarShowCPU = @"StatBarShowCPU";
+ NSString * const kSettingsStatBarShowLabels = @"StatBarShowLabels";
+ NSString * const kSettingsStatBarNetworkOnly = @"StatBarNetworkOnly";
+ NSString * const kSettingsStatBarRefreshRateSec = @"StatBarRefreshRateSec";
++NSString * const kSettingsStatBarPosition = @"StatBarPosition";
++NSString * const kSettingsStatBarShowFPS = @"StatBarShowFPS";
+ 
+ NSString * const kSettingsNSBarEnabled = @"NSBarEnabled";
+ NSString * const kSettingsNSBarPosition = @"NSBarPosition";
+@@ -4770,6 +4772,22 @@ static NSString *settings_nsbar_position_name(NSInteger position)
+     return @"Top Left";
+ }
+ 
++static NSString *settings_statbar_position_name(NSInteger position)
++{
++    switch ((StatBarPosition)position) {
++        case StatBarPositionTopLeft: return @"Top Left";
++        case StatBarPositionTopCenter: return @"Top Center";
++        case StatBarPositionTopRight: return @"Top Right";
++        case StatBarPositionMiddleLeft: return @"Middle Left";
++        case StatBarPositionCenter: return @"Center";
++        case StatBarPositionMiddleRight: return @"Middle Right";
++        case StatBarPositionBottomLeft: return @"Bottom Left";
++        case StatBarPositionBottomCenter: return @"Bottom Center";
++        case StatBarPositionBottomRight: return @"Bottom Right";
++    }
++    return @"Top Center";
++}
++
+ static NSString *settings_livewp_video_detail(void)
+ {
+     NSString *path = livewp_absolute_path();
+@@ -6753,7 +6771,9 @@ static void settings_start_statbar_live_loop(void)
+                                                   [d boolForKey:kSettingsStatBarShowNet],
+                                                   [d boolForKey:kSettingsStatBarShowCPU],
+                                                   [d boolForKey:kSettingsStatBarShowLabels],
+-                                                  [d boolForKey:kSettingsStatBarNetworkOnly]);
++                                                  [d boolForKey:kSettingsStatBarNetworkOnly],
++                                                   [d integerForKey:kSettingsStatBarPosition],
++                                                   [d boolForKey:kSettingsStatBarShowFPS]);
+                 }
+ 
+                 if (tick == 0) {
+@@ -6981,7 +7001,9 @@ static void settings_apply_statbar_once_async(const char *reason)
+                                           [d boolForKey:kSettingsStatBarShowNet],
+                                           [d boolForKey:kSettingsStatBarShowCPU],
+                                           [d boolForKey:kSettingsStatBarShowLabels],
+-                                          [d boolForKey:kSettingsStatBarNetworkOnly]);
++                                          [d boolForKey:kSettingsStatBarNetworkOnly],
++                                                   [d integerForKey:kSettingsStatBarPosition],
++                                                   [d boolForKey:kSettingsStatBarShowFPS]);
+         }
+         // Only log lifecycle applies that change result; a clean success on
+         // every foreground/background flip is noise.
+@@ -9405,7 +9427,9 @@ static BOOL settings_key_is_statbar(NSString *key)
+            [key isEqualToString:kSettingsStatBarShowCPU] ||
+            [key isEqualToString:kSettingsStatBarShowLabels] ||
+            [key isEqualToString:kSettingsStatBarNetworkOnly] ||
+-           [key isEqualToString:kSettingsStatBarRefreshRateSec];
++           [key isEqualToString:kSettingsStatBarRefreshRateSec] ||
++           [key isEqualToString:kSettingsStatBarPosition] ||
++           [key isEqualToString:kSettingsStatBarShowFPS];
+ }
+ 
+ static BOOL settings_key_is_nsbar(NSString *key)
+@@ -10484,7 +10508,9 @@ static void settings_schedule_live_apply_for_key(NSString *key)
+                                                        [d boolForKey:kSettingsStatBarShowNet],
+                                                        [d boolForKey:kSettingsStatBarShowCPU],
+                                                        [d boolForKey:kSettingsStatBarShowLabels],
+-                                                       [d boolForKey:kSettingsStatBarNetworkOnly]);
++                                                       [d boolForKey:kSettingsStatBarNetworkOnly],
++                                                   [d integerForKey:kSettingsStatBarPosition],
++                                                   [d boolForKey:kSettingsStatBarShowFPS]);
+                     settings_mark_tweak_applied(kSettingsStatBarEnabled,
+                                                 ok && [d boolForKey:kSettingsStatBarEnabled]);
+                     printf("[SETTINGS] live StatBar apply result=%d\n", ok);
+@@ -10718,6 +10744,8 @@ void settings_register_defaults(void)
+         kSettingsStatBarShowLabels: @YES,
+         kSettingsStatBarNetworkOnly: @NO,
+         kSettingsStatBarRefreshRateSec: @(kStatBarDefaultRefreshRateSec),
++        kSettingsStatBarPosition: @(StatBarPositionTopCenter),
++        kSettingsStatBarShowFPS: @YES,
+ 
+         kSettingsNSBarEnabled: @NO,
+         kSettingsNSBarPosition: @(NSBarPositionTopLeft),
+@@ -11942,7 +11970,9 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
+                                                            [d boolForKey:kSettingsStatBarShowNet],
+                                                            [d boolForKey:kSettingsStatBarShowCPU],
+                                                            [d boolForKey:kSettingsStatBarShowLabels],
+-                                                           [d boolForKey:kSettingsStatBarNetworkOnly]);
++                                                           [d boolForKey:kSettingsStatBarNetworkOnly],
++                                                   [d integerForKey:kSettingsStatBarPosition],
++                                                   [d boolForKey:kSettingsStatBarShowFPS]);
+                         settings_mark_tweak_applied(kSettingsStatBarEnabled,
+                                                     ok && [d boolForKey:kSettingsStatBarEnabled]);
+                         log_user("%s StatBar %s.\n",
+@@ -17869,11 +17899,19 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
+ 
+ - (NSArray<NSDictionary *> *)statbarRows
+ {
++    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+     return @[
++        @{ @"kind": @"info",
++           @"title": @"Position",
++           @"subtitle": settings_statbar_position_name([d integerForKey:kSettingsStatBarPosition]) },
++        @{ @"kind": @"button",
++           @"title": @"Choose Position…",
++           @"action": @"statbar-position" },
+         @{ @"kind": @"toggle", @"key": kSettingsStatBarCelsius,     @"title": @"Celsius" },
+         @{ @"kind": @"toggle", @"key": kSettingsStatBarShowCPU,     @"title": @"Show CPU %" },
+         @{ @"kind": @"toggle", @"key": kSettingsStatBarShowLabels,  @"title": @"Show CPU / RAM labels" },
+         @{ @"kind": @"toggle", @"key": kSettingsStatBarShowNet,     @"title": @"Show network speed" },
++        @{ @"kind": @"toggle", @"key": kSettingsStatBarShowFPS,     @"title": @"Show FPS" },
+         @{ @"kind": @"toggle", @"key": kSettingsStatBarNetworkOnly, @"title": @"Network speed only" },
+         @{ @"kind": @"slider", @"key": kSettingsStatBarRefreshRateSec,
+            @"title": @"Refresh rate", @"min": @1, @"max": @30, @"step": @1,
+@@ -20787,6 +20825,34 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls
+     }
+ }
+ 
++- (void)presentStatBarPositionPicker
++{
++    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"StatBar Position"
++                                                                 message:nil
++                                                          preferredStyle:UIAlertControllerStyleActionSheet];
++    NSArray<NSNumber *> *positions = @[
++        @(StatBarPositionTopLeft), @(StatBarPositionTopCenter), @(StatBarPositionTopRight),
++        @(StatBarPositionMiddleLeft), @(StatBarPositionCenter), @(StatBarPositionMiddleRight),
++        @(StatBarPositionBottomLeft), @(StatBarPositionBottomCenter), @(StatBarPositionBottomRight),
++    ];
++    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
++    for (NSNumber *number in positions) {
++        NSInteger pos = number.integerValue;
++        NSString *title = settings_statbar_position_name(pos);
++        if (pos == [d integerForKey:kSettingsStatBarPosition]) {
++            title = [title stringByAppendingString:@" ✓"];
++        }
++        [ac addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
++            [d setInteger:pos forKey:kSettingsStatBarPosition];
++            [d synchronize];
++            settings_schedule_live_apply_for_key(kSettingsStatBarPosition);
++            [self reloadSectionOrAll:SectionStatBar];
++        }]];
++    }
++    [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
++    settings_present_controller(ac, self);
++}
++
+ - (void)presentNSBarPositionPicker
+ {
+     UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"NSBar Position"
+@@ -24037,6 +24103,14 @@ void cyanide_present_contact(UIViewController *host)
+         return;
+     }
+ 
++    if (indexPath.section == SectionStatBar) {
++        NSDictionary *row = [self rowsForSection:indexPath.section][indexPath.row];
++        if ([row[@"action"] isEqualToString:@"statbar-position"]) {
++            [self presentStatBarPositionPicker];
++        }
++        return;
++    }
++
+     if (indexPath.section == SectionNSBar) {
+         NSDictionary *row = [self rowsForSection:indexPath.section][indexPath.row];
+         if ([row[@"action"] isEqualToString:@"nsbar-position"]) {
+diff --git a/Cyanide/ios27_availability.m b/Cyanide/ios27_availability.m
+index ac694a8..ae2ae4d 100644
+--- a/Cyanide/ios27_availability.m
++++ b/Cyanide/ios27_availability.m
+@@ -47,7 +47,6 @@ BOOL ios27_live_tweaks_removed(void)
+ NSArray<NSString *> *ios27_retired_keys(void)
+ {
+     return @[
+-        kSettingsStatBarEnabled,
+         kSettingsNSBarEnabled,
+         kSettingsNiceBarLiteEnabled,
+         kSettingsAxonLiteEnabled,
+diff --git a/Cyanide/tweaks/statbar.h b/Cyanide/tweaks/statbar.h
+index 173a608..49b3ff3 100644
+--- a/Cyanide/tweaks/statbar.h
++++ b/Cyanide/tweaks/statbar.h
+@@ -10,8 +10,23 @@
+ 
+ #import <stdbool.h>
+ 
+-bool statbar_apply(bool celsius, bool showNet, bool showCPU, bool showLabels, bool networkOnly);
+-bool statbar_apply_in_session(bool celsius, bool showNet, bool showCPU, bool showLabels, bool networkOnly);
++// 3x3 placement grid matching the native Cyanide position picker.
++typedef enum {
++    StatBarPositionTopLeft = 0,
++    StatBarPositionTopCenter = 1,
++    StatBarPositionTopRight = 2,
++    StatBarPositionMiddleLeft = 3,
++    StatBarPositionCenter = 4,
++    StatBarPositionMiddleRight = 5,
++    StatBarPositionBottomLeft = 6,
++    StatBarPositionBottomCenter = 7,
++    StatBarPositionBottomRight = 8
++} StatBarPosition;
++
++bool statbar_apply(bool celsius, bool showNet, bool showCPU, bool showLabels, bool networkOnly,
++                   int position, bool showFPS);
++bool statbar_apply_in_session(bool celsius, bool showNet, bool showCPU, bool showLabels,
++                              bool networkOnly, int position, bool showFPS);
+ bool statbar_stop_in_session(void);
+ void statbar_forget_remote_state(void);
+ 
+diff --git a/Cyanide/tweaks/statbar.m b/Cyanide/tweaks/statbar.m
+index 3cd637e..6825b2a 100644
+--- a/Cyanide/tweaks/statbar.m
++++ b/Cyanide/tweaks/statbar.m
+@@ -33,6 +33,10 @@ static kern_return_t (*pIOObjectRelease)(io_object_t) = NULL;
+ 
+ static bool statbar_should_log_tick(void);
+ 
++static uint64_t gStatBarFpsLink = 0;
++static uint64_t gStatBarFpsBucket = 0;
++static double gStatBarFpsLastTime = 0.0;
++
+ static bool ensure_iokit_symbols(void)
+ {
+     if (!g_iokit) {
+@@ -257,6 +261,92 @@ static double statbar_now_seconds(void)
+     return (double)ts.tv_sec + ((double)ts.tv_nsec / 1000000000.0);
+ }
+ 
++// FPS is counted by a CADisplayLink installed in SpringBoard. The display link
++// appends itself to an NSMutableArray each frame; the app-side statbar loop
++// reads and clears that array once per tick. This is the native equivalent of
++// the JS HUD's retained display-link frame counter.
++static bool statbar_fps_create(void)
++{
++    if (r_is_objc_ptr(gStatBarFpsLink) && r_is_objc_ptr(gStatBarFpsBucket)) return true;
++
++    uint64_t arrayClass = r_class("NSMutableArray");
++    uint64_t displayLinkClass = r_class("CADisplayLink");
++    uint64_t runLoopClass = r_class("NSRunLoop");
++    if (!r_is_objc_ptr(arrayClass) || !r_is_objc_ptr(displayLinkClass)) return false;
++
++    if (!r_is_objc_ptr(gStatBarFpsBucket)) {
++        uint64_t alloc = r_msg2_main(arrayClass, "alloc", 0, 0, 0, 0);
++        if (!r_is_objc_ptr(alloc)) return false;
++        gStatBarFpsBucket = r_msg2_main(alloc, "init", 0, 0, 0, 0);
++        if (!r_is_objc_ptr(gStatBarFpsBucket)) return false;
++    }
++
++    if (!r_is_objc_ptr(gStatBarFpsLink)) {
++        uint64_t selector = r_sel("addObject:");
++        if (!selector) return false;
++        gStatBarFpsLink = r_msg2_main(displayLinkClass,
++                                      "displayLinkWithTarget:selector:",
++                                      gStatBarFpsBucket, selector, 0, 0);
++        if (!r_is_objc_ptr(gStatBarFpsLink)) return false;
++        // Keep the link alive independently of the run loop's retention.
++        r_msg2_main(gStatBarFpsLink, "retain", 0, 0, 0, 0);
++        r_msg2_main(gStatBarFpsLink, "setPreferredFramesPerSecond:", 120, 0, 0, 0);
++        if (r_is_objc_ptr(runLoopClass)) {
++            uint64_t mainRunLoop = r_msg2_main(runLoopClass, "mainRunLoop", 0, 0, 0, 0);
++            uint64_t mode = r_nsstr_retained("kCFRunLoopCommonModes");
++            if (r_is_objc_ptr(mainRunLoop) && r_is_objc_ptr(mode)) {
++                r_msg2_main(gStatBarFpsLink, "addToRunLoop:forMode:",
++                            mainRunLoop, mode, 0, 0);
++            }
++            if (r_is_objc_ptr(mode)) {
++                r_msg2_main(mode, "release", 0, 0, 0, 0);
++            }
++        }
++        gStatBarFpsLastTime = 0.0;
++    }
++    return true;
++}
++
++static double statbar_read_fps(void)
++{
++    if (!r_is_objc_ptr(gStatBarFpsLink) || !r_is_objc_ptr(gStatBarFpsBucket)) {
++        return -1.0;
++    }
++    if (r_msg2_main(gStatBarFpsLink, "isPaused", 0, 0, 0, 0)) {
++        r_msg2_main(gStatBarFpsLink, "setPaused:", 0, 0, 0, 0);
++    }
++    uint64_t count = r_msg2_main(gStatBarFpsBucket, "count", 0, 0, 0, 0);
++    r_msg2_main(gStatBarFpsBucket, "removeAllObjects", 0, 0, 0, 0);
++    double now = statbar_now_seconds();
++    if (gStatBarFpsLastTime <= 0.0 || now <= gStatBarFpsLastTime) {
++        gStatBarFpsLastTime = now;
++        return -1.0;
++    }
++    double elapsed = now - gStatBarFpsLastTime;
++    gStatBarFpsLastTime = now;
++    // The native StatBar loop pauses while the screen is asleep. A long gap
++    // means this is the first tick after wake; start a fresh measurement
++    // window instead of dividing stale frames by a long elapsed time.
++    if (elapsed > 5.0) return -1.0;
++    double fps = (double)count / elapsed;
++    if (!isfinite(fps) || fps < 0.0 || fps > 240.0) return -1.0;
++    return fps;
++}
++
++static void statbar_fps_destroy_in_session(void)
++{
++    if (r_is_objc_ptr(gStatBarFpsLink)) {
++        r_msg2_main(gStatBarFpsLink, "invalidate", 0, 0, 0, 0);
++        r_msg2_main(gStatBarFpsLink, "release", 0, 0, 0, 0);
++    }
++    if (r_is_objc_ptr(gStatBarFpsBucket)) {
++        r_msg2_main(gStatBarFpsBucket, "removeAllObjects", 0, 0, 0, 0);
++    }
++    gStatBarFpsLink = 0;
++    gStatBarFpsBucket = 0;
++    gStatBarFpsLastTime = 0.0;
++}
++
+ static void read_net_speed_kbps(double *downKB, double *upKB)
+ {
+     static bool havePrev = false;
+@@ -295,13 +385,14 @@ static NSString *format_net_slot(double kbValue)
+     return pad_left_visual(token, 6);
+ }
+ 
+-static NSString *build_text(bool celsius, bool showNet, bool showCPU, bool showLabels, bool networkOnly)
++static NSString *build_text(bool celsius, bool showNet, bool showCPU, bool showLabels,
++                            bool networkOnly, bool showFPS)
+ {
+     NSMutableArray<NSString *> *parts = [NSMutableArray array];
+ 
+-    // Slot order: temp -> cpu -> ram -> net. `showNet` controls whether the
+-    // wider (260+) layout is used; in that mode, numbers are visually padded
+-    // to keep columns aligned as digits change.
++    // Slot order: temp -> cpu -> ram -> net -> FPS. `showNet` controls whether
++    // the wider (260+) layout is used; in that mode, numbers are visually
++    // padded to keep columns aligned as digits change.
+     if (!networkOnly) {
+         double tempC = read_battery_temp_c();
+         if (tempC > 0) {
+@@ -345,6 +436,13 @@ static NSString *build_text(bool celsius, bool showNet, bool showCPU, bool showL
+         [parts addObject:[NSString stringWithFormat:@"\u2193%@ \u2191%@",
+                           format_net_slot(downKB), format_net_slot(upKB)]];
+     }
++    if (showFPS) {
++        double fps = statbar_read_fps();
++        NSString *fpsText = (fps >= 0.0)
++            ? [NSString stringWithFormat:@"FPS %.0f", fps]
++            : @"FPS --";
++        [parts addObject:fpsText];
++    }
+     if (parts.count == 0) return @"n/a";
+     return [parts componentsJoinedByString:@" | "];
+ }
+@@ -374,6 +472,8 @@ static bool gStatBarOverlayConfigured = false;
+ static bool gStatBarOverlayLastShowNet = false;
+ static bool gStatBarOverlayLastShowCPU = false;
+ static bool gStatBarOverlayLastShowLabels = false;
++static int gStatBarOverlayLastPosition = -1;
++static bool gStatBarOverlayLastShowFPS = false;
+ static double gStatBarOverlayLastX = -1.0;
+ static double gStatBarOverlayLastY = -1.0;
+ static double gStatBarOverlayLastW = -1.0;
+@@ -397,6 +497,7 @@ static bool statbar_should_log_tick(void)
+ 
+ bool statbar_stop_in_session(void)
+ {
++    statbar_fps_destroy_in_session();
+     uint64_t UIApplication = r_class("UIApplication");
+     if (!r_is_objc_ptr(UIApplication)) return false;
+ 
+@@ -430,8 +531,13 @@ void statbar_forget_remote_state(void)
+     gStatBarOverlayLastY = -1.0;
+     gStatBarOverlayLastW = -1.0;
+     gStatBarOverlayLastH = -1.0;
++    gStatBarOverlayLastPosition = -1;
++    gStatBarOverlayLastShowFPS = false;
+     gStatBarOverlayWindow = 0;
+     gStatBarOverlayLabel = 0;
++    gStatBarFpsLink = 0;
++    gStatBarFpsBucket = 0;
++    gStatBarFpsLastTime = 0.0;
+     gStatBarSetTextSel = 0;
+     gStatBarPerformMainSel = 0;
+     gStatBarNSStringClass = 0;
+@@ -440,7 +546,7 @@ void statbar_forget_remote_state(void)
+     printf("[STATBAR] forgot remote overlay state\n");
+ }
+ 
+-static double statbar_overlay_width(bool showNet, bool showCPU, bool showLabels)
++static double statbar_overlay_width(bool showNet, bool showCPU, bool showLabels, bool showFPS)
+ {
+     double base = showNet ? 260.0 : 140.0;
+     if (showCPU) base += 50.0;
+@@ -448,6 +554,7 @@ static double statbar_overlay_width(bool showNet, bool showCPU, bool showLabels)
+         // Each appended " CPU" / " RAM" token adds visible width.
+         base += showCPU ? 70.0 : 35.0;
+     }
++    if (showFPS) base += 55.0;
+     return base;
+ }
+ 
+@@ -485,12 +592,15 @@ static bool statbar_layout_value_equal(double a, double b)
+ }
+ 
+ static bool statbar_layout_is_cached(bool showNet, bool showCPU, bool showLabels,
++                                     int position, bool showFPS,
+                                      double x, double y, double width, double height)
+ {
+     return gStatBarOverlayConfigured &&
+            gStatBarOverlayLastShowNet == showNet &&
+            gStatBarOverlayLastShowCPU == showCPU &&
+            gStatBarOverlayLastShowLabels == showLabels &&
++           gStatBarOverlayLastPosition == position &&
++           gStatBarOverlayLastShowFPS == showFPS &&
+            statbar_layout_value_equal(gStatBarOverlayLastX, x) &&
+            statbar_layout_value_equal(gStatBarOverlayLastY, y) &&
+            statbar_layout_value_equal(gStatBarOverlayLastW, width) &&
+@@ -498,12 +608,15 @@ static bool statbar_layout_is_cached(bool showNet, bool showCPU, bool showLabels
+ }
+ 
+ static void statbar_mark_layout_cached(bool showNet, bool showCPU, bool showLabels,
++                                       int position, bool showFPS,
+                                        double x, double y, double width, double height)
+ {
+     gStatBarOverlayConfigured = true;
+     gStatBarOverlayLastShowNet = showNet;
+     gStatBarOverlayLastShowCPU = showCPU;
+     gStatBarOverlayLastShowLabels = showLabels;
++    gStatBarOverlayLastPosition = position;
++    gStatBarOverlayLastShowFPS = showFPS;
+     gStatBarOverlayLastX = x;
+     gStatBarOverlayLastY = y;
+     gStatBarOverlayLastW = width;
+@@ -516,6 +629,8 @@ static void statbar_clear_cached_layout(void)
+     gStatBarOverlayLastShowNet = false;
+     gStatBarOverlayLastShowCPU = false;
+     gStatBarOverlayLastShowLabels = false;
++    gStatBarOverlayLastPosition = -1;
++    gStatBarOverlayLastShowFPS = false;
+     gStatBarOverlayLastX = -1.0;
+     gStatBarOverlayLastY = -1.0;
+     gStatBarOverlayLastW = -1.0;
+@@ -682,25 +797,58 @@ static void statbar_apply_overlay_style(uint64_t label)
+ }
+ 
+ static bool statbar_apply_overlay_layout(uint64_t win, uint64_t label,
+-                                         bool showNet, bool showCPU, bool showLabels)
++                                         bool showNet, bool showCPU, bool showLabels,
++                                         int position, bool showFPS)
+ {
+     if (!r_is_objc_ptr(win)) return false;
+ 
+     StatBarLayoutMetrics metrics = statbar_read_layout_metrics(win);
+     double screenWidth = statbar_valid_screen_length(metrics.screenWidth) ?
+                          metrics.screenWidth : kStatBarFallbackScreenWidth;
++    double screenHeight = statbar_valid_screen_length(metrics.screenHeight) ?
++                          metrics.screenHeight : 844.0;
+     double maxWidth = fmax(1.0, screenWidth - (kStatBarScreenSideMargin * 2.0));
+-    double width = fmin(statbar_overlay_width(showNet, showCPU, showLabels), maxWidth);
+-    double x = floor((screenWidth - width) / 2.0);
++    double width = fmin(statbar_overlay_width(showNet, showCPU, showLabels, showFPS), maxWidth);
++    double centerX = floor((screenWidth - width) / 2.0);
++    double topY = statbar_overlay_y_for_top_area(metrics.topAreaHeight);
++    double middleY = floor((screenHeight - kStatBarWinH) / 2.0);
++    double bottomY = floor(screenHeight - kStatBarWinH - 16.0);
++    if (position < StatBarPositionTopLeft || position > StatBarPositionBottomRight) {
++        position = StatBarPositionTopCenter;
++    }
++    double x = centerX;
++    double y = topY;
++    switch ((StatBarPosition)position) {
++        case StatBarPositionTopLeft:
++            x = kStatBarScreenSideMargin; y = topY; break;
++        case StatBarPositionTopCenter:
++            x = centerX; y = topY; break;
++        case StatBarPositionTopRight:
++            x = screenWidth - width - kStatBarScreenSideMargin; y = topY; break;
++        case StatBarPositionMiddleLeft:
++            x = kStatBarScreenSideMargin; y = middleY; break;
++        case StatBarPositionCenter:
++            x = centerX; y = middleY; break;
++        case StatBarPositionMiddleRight:
++            x = screenWidth - width - kStatBarScreenSideMargin; y = middleY; break;
++        case StatBarPositionBottomLeft:
++            x = kStatBarScreenSideMargin; y = bottomY; break;
++        case StatBarPositionBottomCenter:
++            x = centerX; y = bottomY; break;
++        case StatBarPositionBottomRight:
++            x = screenWidth - width - kStatBarScreenSideMargin; y = bottomY; break;
++    }
+     if (x < 0.0) x = 0.0;
+-    double y = statbar_overlay_y_for_top_area(metrics.topAreaHeight);
++    if (y < 0.0) y = 0.0;
+ 
+     if (statbar_should_log_tick()) {
+-        printf("[STATBAR] overlay: layout screen=%.1fx%.1f topArea=%.1f frame={%.1f,%.1f,%.1f,%.1f}\n",
+-               screenWidth, metrics.screenHeight, metrics.topAreaHeight, x, y, width, kStatBarWinH);
++        printf("[STATBAR] overlay: layout screen=%.1fx%.1f topArea=%.1f pos=%d frame={%.1f,%.1f,%.1f,%.1f}\n",
++               screenWidth, metrics.screenHeight, metrics.topAreaHeight, position,
++               x, y, width, kStatBarWinH);
+     }
+ 
+-    if (statbar_layout_is_cached(showNet, showCPU, showLabels, x, y, width, kStatBarWinH)) {
++    if (statbar_layout_is_cached(showNet, showCPU, showLabels, position, showFPS,
++                                 x, y, width, kStatBarWinH)) {
+         return true;
+     }
+ 
+@@ -713,11 +861,13 @@ static bool statbar_apply_overlay_layout(uint64_t win, uint64_t label,
+         ok &= r_send_rect_main(label, "setFrame:", 0.0, 0.0, width, kStatBarWinH);
+         statbar_apply_overlay_style(label);
+     }
+-    if (ok) statbar_mark_layout_cached(showNet, showCPU, showLabels, x, y, width, kStatBarWinH);
++    if (ok) statbar_mark_layout_cached(showNet, showCPU, showLabels, position, showFPS,
++                                       x, y, width, kStatBarWinH);
+     return ok;
+ }
+ 
+-static bool statbar_install_overlay(NSString *text, bool showNet, bool showCPU, bool showLabels)
++static bool statbar_install_overlay(NSString *text, bool showNet, bool showCPU,
++                                    bool showLabels, int position, bool showFPS)
+ {
+     if (statbar_should_log_tick())
+         printf("[STATBAR] overlay: entry (dedicated UIWindow)\n");
+@@ -731,7 +881,8 @@ static bool statbar_install_overlay(NSString *text, bool showNet, bool showCPU,
+         bool ok = statbar_set_text_fast(gStatBarOverlayLabel, textObj);
+         statbar_release_remote_obj(textObj);
+         if (ok) {
+-            statbar_apply_overlay_layout(gStatBarOverlayWindow, gStatBarOverlayLabel, showNet, showCPU, showLabels);
++            statbar_apply_overlay_layout(gStatBarOverlayWindow, gStatBarOverlayLabel,
++                                         showNet, showCPU, showLabels, position, showFPS);
+             if (statbar_should_log_tick())
+                 printf("[STATBAR] overlay: fast cached text updated\n");
+             return true;
+@@ -773,7 +924,8 @@ static bool statbar_install_overlay(NSString *text, bool showNet, bool showCPU,
+             gStatBarOverlayWindow = cachedWin;
+             gStatBarOverlayLabel = cachedLabel;
+             statbar_set_text_fast(cachedLabel, textObj);
+-            statbar_apply_overlay_layout(cachedWin, cachedLabel, showNet, showCPU, showLabels);
++            statbar_apply_overlay_layout(cachedWin, cachedLabel, showNet, showCPU,
++                                         showLabels, position, showFPS);
+             r_msg2_main(cachedWin, "setHidden:", 0, 0, 0, 0);
+             statbar_release_remote_obj(textObj);
+             if (statbar_should_log_tick())
+@@ -837,7 +989,7 @@ static bool statbar_install_overlay(NSString *text, bool showNet, bool showCPU,
+         if (r_is_objc_ptr(white)) r_msg2_main(label, "setTextColor:", white, 0, 0, 0);
+     }
+ 
+-    statbar_apply_overlay_layout(win, label, showNet, showCPU, showLabels);
++    statbar_apply_overlay_layout(win, label, showNet, showCPU, showLabels, position, showFPS);
+     r_msg2_main(win, "addSubview:", label, 0, 0, 0);
+     r_msg2_main(win, "setHidden:", 0, 0, 0, 0);
+     r_dlsym_call(R_TIMEOUT, "objc_setAssociatedObject", app, assocKey, win, 1, 0, 0, 0, 0);
+@@ -911,29 +1063,42 @@ recurse: {
+     }
+ }
+ 
+-bool statbar_apply_in_session(bool celsius, bool showNet, bool showCPU, bool showLabels, bool networkOnly)
++bool statbar_apply_in_session(bool celsius, bool showNet, bool showCPU, bool showLabels,
++                              bool networkOnly, int position, bool showFPS)
+ {
+     gStatBarApplyTick++;
+     bool effectiveShowNet = showNet || networkOnly;
+     bool effectiveShowCPU = networkOnly ? false : showCPU;
+     bool effectiveShowLabels = networkOnly ? false : showLabels;
+-    NSString *text = build_text(celsius, effectiveShowNet, effectiveShowCPU, effectiveShowLabels, networkOnly);
++    if (showFPS) {
++        if (!statbar_fps_create()) {
++            printf("[STATBAR] CADisplayLink setup failed; FPS will show --\n");
++        }
++    } else {
++        statbar_fps_destroy_in_session();
++    }
++    NSString *text = build_text(celsius, effectiveShowNet, effectiveShowCPU,
++                                effectiveShowLabels, networkOnly, showFPS);
+     if (statbar_should_log_tick()) {
+-        printf("[STATBAR] === entry === text='%s' celsius=%d showNet=%d showCPU=%d showLabels=%d networkOnly=%d tick=%llu\n",
+-               text.UTF8String, celsius, showNet, showCPU, showLabels, networkOnly, gStatBarApplyTick);
++        printf("[STATBAR] === entry === text='%s' celsius=%d showNet=%d showCPU=%d showLabels=%d networkOnly=%d pos=%d showFPS=%d tick=%llu\n",
++               text.UTF8String, celsius, showNet, showCPU, showLabels, networkOnly,
++               position, showFPS, gStatBarApplyTick);
+     }
+ 
+-    return statbar_install_overlay(text, effectiveShowNet, effectiveShowCPU, effectiveShowLabels);
++    return statbar_install_overlay(text, effectiveShowNet, effectiveShowCPU,
++                                   effectiveShowLabels, position, showFPS);
+ }
+ 
+-bool statbar_apply(bool celsius, bool showNet, bool showCPU, bool showLabels, bool networkOnly)
++bool statbar_apply(bool celsius, bool showNet, bool showCPU, bool showLabels,
++                   bool networkOnly, int position, bool showFPS)
+ {
+     if (init_remote_call("SpringBoard", false) != 0) {
+         printf("[STATBAR] init_remote_call(SpringBoard) failed\n");
+         return false;
+     }
+ 
+-    bool ok = statbar_apply_in_session(celsius, showNet, showCPU, showLabels, networkOnly);
++    bool ok = statbar_apply_in_session(celsius, showNet, showCPU, showLabels,
++                                       networkOnly, position, showFPS);
+     destroy_remote_call();
+     return ok;
+ }
