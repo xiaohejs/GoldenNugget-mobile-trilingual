@@ -43,6 +43,11 @@ field and writes edited text to SpringBoard's `NSUserDefaults` under
 `xiaohejsAtriaWelcomeText`. The label is hidden while SpringBoard reports the
 screen locked and when the first Home Screen page is not the current page.
 
+Version 1.0.8 temporarily prefixes the label with a diagnostic branch marker:
+`[L 1.0.8]` means the layout-config path ran, `[A 1.0.8]` means the first-icon
+anchor path ran, and `[F 1.0.8]` means the fixed fallback ran. This marker will
+be removed once the path is confirmed.
+
 Primary loading path: it reads `portraitLayoutInsets` from the live first-page
 layout configuration through KVC, converts the value to bytes with
 `NSMutableData` and back through `NSValue`, and adds 60pt to the top inset in

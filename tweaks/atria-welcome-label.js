@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.atria-welcome-label
 // @repo-name Atria Welcome Label
 // @repo-description Editable Home Screen welcome label for Cyanide Terminus. JS approximation; off by default.
-// @repo-version 1.0.7
+// @repo-version 1.0.8
 // @repo-author @xiaohejs
 // @repo-symbol textformat
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote JS welcome label; modifies the live Home Screen layout inset, hides on lock screen, can show a weather icon.
+// @repo-compatibilityNote JS welcome label; diagnostic branch marker [L/A/F 1.0.8], hides on lock screen, can show a weather icon.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | atriaWelcomeEnabled | Show editable welcome label | false
@@ -516,6 +516,19 @@
       }
       log(TAG + " no layout data/icon view; using fallback top=" + topInset);
     }
+  }
+
+  const debugBranch = layoutReservation
+    ? "L" : (verticalAnchored ? "A" : "F");
+  const debugMarker = r_nsstr("[" + debugBranch + " 1.0.8] ");
+  const currentLabelText = msgMain(field, "text");
+  if (isNil(debugMarker) || isNil(currentLabelText)) {
+    log(TAG + " branch=" + debugBranch);
+  } else {
+    const markedText = msgMain(debugMarker,
+      "stringByAppendingString:", currentLabelText);
+    if (!isNil(markedText)) msgMain(field, "setText:", markedText);
+    log(TAG + " branch=" + debugBranch);
   }
 
   function addWeatherIcon() {
