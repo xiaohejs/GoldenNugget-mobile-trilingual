@@ -32,7 +32,7 @@
       "id": "xiaohejs.status-hud",
       "name": "Cyanide Status HUD",
       "description": "Always-on-top FPS HUD. FPS measured in SpringBoard with CADisplayLink.",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "author": "@xiaohejs",
       "symbol": "speedometer",
       "minIOS": "27.0",

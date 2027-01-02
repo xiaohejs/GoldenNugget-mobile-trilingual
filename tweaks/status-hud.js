@@ -1,7 +1,7 @@
 // @repo-id xiaohejs.status-hud
 // @repo-name Cyanide Status HUD
 // @repo-description Always-on-top FPS HUD. FPS measured in SpringBoard with CADisplayLink.
-// @repo-version 2.1.0
+// @repo-version 2.2.0
 // @repo-author @xiaohejs
 // @repo-symbol speedometer
 // @repo-minIOS 27.0
@@ -416,7 +416,7 @@
   let fpsLink = 0;
   let fpsSet = 0;
   let lastFpsTime = Date.now();
-  const frameArrayClass = r_class("NSMutableArray");
+  const frameArrayClass = r_class("NSCountedSet");
   const displayLinkClass = r_class("CADisplayLink");
   const runLoopClass = r_class("NSRunLoop");
   if (!isNil(frameArrayClass) && !isNil(displayLinkClass)) {
@@ -474,7 +474,7 @@
 
   function readFps() {
     if (isNil(fpsLink) || isNil(fpsSet) ||
-        !responds(fpsSet, "count")) {
+        !responds(fpsSet, "countForObject:")) {
       return;
     }
     // Do not let an old screen-off pause state survive a script reload.
@@ -491,7 +491,7 @@
       fps = null;
       return;
     }
-    const count = toInt(msgMain(fpsSet, "count"));
+    const count = toInt(msgMain(fpsSet, "countForObject:", fpsLink));
     msgMain(fpsSet, "removeAllObjects");
     lastFpsTime = now;
     fps = count / elapsed;
@@ -533,7 +533,8 @@
     updateLabelText();
   }, 1000);
 
-  log(TAG + " active; placement=" + placement +
+  log(TAG + " 2.2.0 active; placement=" + placement +
     " fpsLink=" + (isNil(fpsLink) ? 0 : 1) +
+    " counter=NSCountedSet lockGating=" + (isNil(lockScreenManager) ? 0 : 1) +
     " timer=1000ms");
 })();

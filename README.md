@@ -25,7 +25,7 @@ In Cyanide: **Sources 鈫?add source 鈫?paste URL 鈫?refresh**.
   - Tap-to-edit; 2-second visibility/save timer only
   - Withdrawn experimental builds 1.0.5鈥?.0.8 remain under `experiments/` and are
     not part of `repotweaks.json`
-- **Cyanide Status HUD** (`xiaohejs.status-hud`) 2.1.0
+- **Cyanide Status HUD** (`xiaohejs.status-hud`) 2.2.0
   - One JS, always-on-top FPS-only overlay; off by default
   - FPS measured with a SpringBoard `CADisplayLink`
   - Nine position switches and text/background colors
@@ -61,11 +61,12 @@ scanning were removed in 2.0.0; there is no longer any dependency on a built-in
 StatBar label or a custom native bridge.
 
 A retained `CADisplayLink` is installed in SpringBoard and appends itself to an
-`NSMutableArray` target. The JS timer reads and clears that count once per
-second. RepoTweaks timers run in Cyanide; the HUD relies on Cyanide's live
-SpringBoard main-loop pump (`[LIVE] SpringBoard run loop between calls: on`) to
-deliver display-link callbacks. The previous manual `NSRunLoop runUntilDate:`
-fallback failed on iOS 27 and was removed in 2.0.0.
+`NSCountedSet` target. The JS timer reads `countForObject:` and clears it once
+per tick. The counted set uses constant memory even if Cyanide is suspended and
+the timer cannot clear it. RepoTweaks timers run in Cyanide; the HUD relies on
+Cyanide's live SpringBoard main-loop pump (`[LIVE] SpringBoard run loop between
+calls: on`) to deliver display-link callbacks. The previous manual
+`NSRunLoop runUntilDate:` fallback failed on iOS 27 and was removed in 2.0.0.
 
 Cyanide's **Keep app alive in background** (Keep Alive) must remain enabled:
 without it iOS can suspend Cyanide and the JS timer cannot update the HUD window.
