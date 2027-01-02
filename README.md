@@ -107,7 +107,8 @@ Air Snow is a JS port of the native Air Snow effect. A dedicated transparent
 column. The layers' emitter cells use the same two images as the native build:
 
 - `@xiaohejs` white text card with dark shadow, 63x15pt at 3x
-- white snowflake, 24x24pt at 3x
+- white SF Symbol `snowflake` (base64 24x24px fallback if the symbol is
+  unavailable)
 
 The emitter columns are positioned with a hidden stack view at the top of the
 screen. The JS only sets up the layers; **there is no timer and no per-frame JS

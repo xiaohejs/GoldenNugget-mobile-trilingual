@@ -192,7 +192,21 @@
     return isNil(image) ? 0 : image;
   }
 
-  const image = makeImage(useText ? SNOW_TEXT_B64 : SNOW_FLAKE_B64);
+  function makeSnowflakeImage() {
+    if (isNil(uiImageClass)) return 0;
+    const symbol = msgMain(uiImageClass, "systemImageNamed:", r_nsstr("snowflake"));
+    if (isNil(symbol)) return 0;
+    if (isNil(uiColorClass) || !responds(symbol, "imageWithTintColor:renderingMode:")) {
+      return 0;
+    }
+    const white = msgMain(uiColorClass, "whiteColor");
+    if (isNil(white)) return 0;
+    const tinted = msgMain(symbol, "imageWithTintColor:renderingMode:", white, 1);
+    return isNil(tinted) ? 0 : tinted;
+  }
+
+  const image = useText ? makeImage(SNOW_TEXT_B64)
+    : (makeSnowflakeImage() || makeImage(SNOW_FLAKE_B64));
   if (isNil(image)) {
     log(TAG + " image decode failed (style=" + (useText ? "text" : "flake") + ")");
     return;
