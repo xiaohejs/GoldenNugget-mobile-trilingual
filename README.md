@@ -1,4 +1,4 @@
-﻿# Cyanide Terminus RepoTweaks Source
+# Cyanide Terminus RepoTweaks Source
 
 A public JavaScript tweak source for Cyanide Terminus **RepoTweaks Store**.
 
@@ -25,7 +25,7 @@ In Cyanide: **Sources 鈫?add source 鈫?paste URL 鈫?refresh**.
   - Tap-to-edit; 2-second visibility/save timer only
   - Withdrawn experimental builds 1.0.5鈥?.0.8 remain under `experiments/` and are
     not part of `repotweaks.json`
-- **Cyanide Status HUD** (`xiaohejs.status-hud`) 2.0.0
+- **Cyanide Status HUD** (`xiaohejs.status-hud`) 2.1.0
   - One JS, always-on-top FPS-only overlay; off by default
   - FPS measured with a SpringBoard `CADisplayLink`
   - Nine position switches and text/background colors
@@ -71,6 +71,13 @@ Cyanide's **Keep app alive in background** (Keep Alive) must remain enabled:
 without it iOS can suspend Cyanide and the JS timer cannot update the HUD window.
 If the HUD reports a lower than expected FPS, compare with the HUD disabled; the
 remaining display-link and Cyanide live-pump path is required for FPS itself.
+
+2.1.0 checks `SBLockScreenManager` (`isLocked` / `isUILocked`) once per second.
+While the device is locked it pauses the SpringBoard CADisplayLink, clears the
+frame counter, and skips FPS reads/updates. On unlock it resumes the link and
+starts a fresh FPS window; long timer gaps after sleep are also discarded. This
+prevents the frame counter and remote HUD updates from accumulating while the
+screen is off.
 
 ### Status HUD parameters
 

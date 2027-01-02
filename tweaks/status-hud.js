@@ -1,12 +1,12 @@
 // @repo-id xiaohejs.status-hud
 // @repo-name Cyanide Status HUD
 // @repo-description Always-on-top FPS HUD. FPS measured in SpringBoard with CADisplayLink.
-// @repo-version 2.0.0
+// @repo-version 2.1.0
 // @repo-author @xiaohejs
 // @repo-symbol speedometer
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote One JS overlay; FPS only. CPU/RAM/network/temperature were removed. Position uses nine selectable switches.
+// @repo-compatibilityNote One JS overlay; FPS only. CPU/RAM/network/temperature were removed. FPS pauses while the screen is locked. Position uses nine selectable switches.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
 // @param: switch | hudEnabled | Show FPS HUD | false
@@ -147,6 +147,19 @@
   if (isNil(app)) {
     log(TAG + " UIApplication.sharedApplication is nil");
     return;
+  }
+
+  const lockScreenClass = r_class("SBLockScreenManager");
+  const lockScreenManager = isNil(lockScreenClass)
+    ? 0 : msgMain(lockScreenClass, "sharedInstance");
+
+  function isScreenLocked() {
+    if (isNil(lockScreenManager)) return false;
+    if (responds(lockScreenManager, "isLocked") &&
+        toInt(msgMain(lockScreenManager, "isLocked"))) return true;
+    if (responds(lockScreenManager, "isUILocked") &&
+        toInt(msgMain(lockScreenManager, "isUILocked"))) return true;
+    return false;
   }
 
   function getAppWindowList() {
@@ -442,6 +455,23 @@
   let fps = null;
   let lastLabelText = "";
 
+  function setFpsPaused(paused) {
+    if (!isNil(fpsLink) && responds(fpsLink, "setPaused:")) {
+      msgMain(fpsLink, "setPaused:", paused ? 1 : 0);
+    }
+  }
+
+  function resetFpsWindow() {
+    if (!isNil(fpsSet) && responds(fpsSet, "removeAllObjects")) {
+      msgMain(fpsSet, "removeAllObjects");
+    }
+    lastFpsTime = Date.now();
+    fps = null;
+  }
+
+  let screenActive = !isScreenLocked();
+  if (!screenActive) setFpsPaused(true);
+
   function readFps() {
     if (isNil(fpsLink) || isNil(fpsSet) ||
         !responds(fpsSet, "count")) {
@@ -454,6 +484,13 @@
     const now = Date.now();
     const elapsed = (now - lastFpsTime) / 1000;
     if (elapsed <= 0.2) return;
+    if (elapsed > 5.0) {
+      // The timer was suspended during screen sleep; start a fresh window.
+      msgMain(fpsSet, "removeAllObjects");
+      lastFpsTime = now;
+      fps = null;
+      return;
+    }
     const count = toInt(msgMain(fpsSet, "count"));
     msgMain(fpsSet, "removeAllObjects");
     lastFpsTime = now;
@@ -474,6 +511,24 @@
   updateLabelText();
 
   setInterval(() => {
+    const locked = isScreenLocked();
+    if (locked) {
+      if (screenActive) {
+        screenActive = false;
+        setFpsPaused(true);
+        resetFpsWindow();
+        updateLabelText();
+        log(TAG + " screen locked: FPS paused");
+      }
+      return;
+    }
+    if (!screenActive) {
+      screenActive = true;
+      setFpsPaused(false);
+      resetFpsWindow();
+      updateLabelText();
+      log(TAG + " screen unlocked: FPS resumed");
+    }
     readFps();
     updateLabelText();
   }, 1000);
