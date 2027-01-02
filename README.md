@@ -1,4 +1,4 @@
-# Cyanide Terminus RepoTweaks Source
+﻿# Cyanide Terminus RepoTweaks Source
 
 A public JavaScript tweak source for Cyanide Terminus **RepoTweaks Store**.
 
@@ -8,14 +8,14 @@ Add this URL in Cyanide:
 https://raw.githubusercontent.com/xiaohejs/GoldenNugget-mobile-trilingual/refs/heads/cyanide-repotweaks/repotweaks.json
 ```
 
-In Cyanide: **Sources → add source → paste URL → refresh**.
+In Cyanide: **Sources 鈫?add source 鈫?paste URL 鈫?refresh**.
 
 ## Included
 
 - **Atria Home Screen Layout** (`xiaohejs.atria-home-layout`)
   - Atria-style Home Screen columns/rows and icon-name switches
   - Off by default
-  - Cyanide Terminus / iOS 27.0–27.2.1
+  - Cyanide Terminus / iOS 27.0鈥?7.2.1
   - This is a JavaScript layout subset, not jinsb's native Atria tweak.
 - **Atria Welcome Label** (`xiaohejs.atria-welcome-label`)
   - Safe prototype 2.1.7, off by default
@@ -23,15 +23,13 @@ In Cyanide: **Sources → add source → paste URL → refresh**.
   - First-page-only label with layer zPosition raised above widget layers
   - User X/Y position sliders (relative to page safe-area top) and color picker
   - Tap-to-edit; 2-second visibility/save timer only
-  - Withdrawn experimental builds 1.0.5–1.0.8 remain under `experiments/` and are
+  - Withdrawn experimental builds 1.0.5鈥?.0.8 remain under `experiments/` and are
     not part of `repotweaks.json`
-- **Cyanide Status HUD** (`xiaohejs.status-hud`) 1.0.8
-  - One JS, always-on-top status overlay; off by default
-  - CPU, RAM, network and optional battery temperature
+- **Cyanide Status HUD** (`xiaohejs.status-hud`) 2.0.0
+  - One JS, always-on-top FPS-only overlay; off by default
   - FPS measured with a SpringBoard `CADisplayLink`
-  - Nine position switches, text/background colors, per-item toggles
-  - CPU/RAM/network data requires Cyanide's built-in StatBar to be enabled;
-    the HUD reads its label and hides the native label visually
+  - Nine position switches and text/background colors
+  - CPU/RAM/network/temperature and their native StatBar scanning were removed
   - Keep Alive must stay enabled for the Cyanide app's JS timer to keep running
   - No layout, icon, widget or provider changes
 
@@ -41,11 +39,11 @@ the source, remove/uninstall it, and respring before enabling 2.1.7.
 
 ### Safe prototype parameters
 
-- `atriaWelcomeEnabled` — default `false`
-- `atriaWelcomeText` — default `%GREETING%, user`
-- `atriaWelcomeHorizontal` — default `16`; leading offset from the page's left (0–300). Renamed so the default applies to existing installs.
-- `atriaWelcomeTopInset` — default `0`; slider range 0–400, with a fixed upward bias of 10pt in the script (effective default Y = -10). Renamed so the new default applies to existing installs.
-- `atriaWelcomeColor` — default `#FFFFFF`; text color (#RRGGBB or #RRGGBBAA)
+- `atriaWelcomeEnabled` 鈥?default `false`
+- `atriaWelcomeText` 鈥?default `%GREETING%, user`
+- `atriaWelcomeHorizontal` 鈥?default `16`; leading offset from the page's left (0鈥?00). Renamed so the default applies to existing installs.
+- `atriaWelcomeTopInset` 鈥?default `0`; slider range 0鈥?00, with a fixed upward bias of 10pt in the script (effective default Y = -10). Renamed so the new default applies to existing installs.
+- `atriaWelcomeColor` 鈥?default `#FFFFFF`; text color (#RRGGBB or #RRGGBBAA)
 
 The label is added to the first Home Screen page only and positioned at (page
 left + X, page safe-area top + Y) using Auto Layout constraint constants. Its
@@ -56,52 +54,27 @@ and `Unknown`. There is no weather image. Cyanide must stay alive for the
 2-second visibility/save timer; a respring removes the label and it returns when
 the tweak runs again.
 
-## Status HUD data source
+## Status HUD FPS source
 
-Beta 11's built-in StatBar computes CPU, free RAM, network speed and battery
-temperature in app-side native code (`host_statistics`, `host_statistics64`,
-`getifaddrs`, IOKit). The QuickLoader/RepoTweaks JS context only exposes
-`r_msg2` / `r_msg2_main` / `r_class` / `r_sel` / `r_responds` / `r_nsstr` and
-timers; it does not expose `dlsym`, raw memory or a C-call API. Those native
-functions therefore cannot be called directly from a JS tweak.
+The HUD is FPS-only. CPU/RAM/network/temperature and the native StatBar label
+scanning were removed in 2.0.0; there is no longer any dependency on a built-in
+StatBar label or a custom native bridge.
 
-The Status HUD reads the built-in StatBar's result from its SpringBoard label
-(tag `99421`), parses the CPU/RAM/network/temperature values, and renders its
-own dedicated high-level `UIWindow`. When `hudHideNative` is enabled it sets the
-native **label's** alpha to 0 while keeping its window in the window list and
-its label updating, so there is only one visible HUD.
+A retained `CADisplayLink` is installed in SpringBoard and appends itself to an
+`NSMutableArray` target. The JS timer reads and clears that count once per
+second. RepoTweaks timers run in Cyanide; the HUD relies on Cyanide's live
+SpringBoard main-loop pump (`[LIVE] SpringBoard run loop between calls: on`) to
+deliver display-link callbacks. The previous manual `NSRunLoop runUntilDate:`
+fallback failed on iOS 27 and was removed in 2.0.0.
 
-The built-in StatBar must be enabled in Cyanide and configured to show CPU and
-network for those values to appear. On iOS 27, Beta 11 retires the built-in
-StatBar, NSBar and NiceBar Lite, so CPU/RAM/network will show `--` there; FPS
-still works. A retained CADisplayLink installed in SpringBoard appends each
-callback to an NSMutableArray; the JS timer reads and clears that count once
-per second, so 120Hz can be shown on ProMotion devices.
-
-RepoTweaks JS timers run in Cyanide and do not keep SpringBoard's main run loop
-pumping. The HUD therefore builds a one-second future NSDate with
-NSDateComponents/NSCalendar and calls `[NSRunLoop.mainRunLoop runUntilDate:]`
-at the start of each tick. That runs SpringBoard's main loop so the
-CADisplayLink callbacks can arrive; the FPS counter is then read. This is the
-JS equivalent of Cyanide's native live-tweak pump. Cyanide's **Keep app alive
-in background** (Keep Alive) must remain enabled: without it iOS can suspend
-Cyanide and the JS timer cannot update the HUD window.
-
-1.0.8 also looks for the optional native bridge global
-`r_hud_metrics_json()` (present in the custom Cyanide 2.0.14 build in the
-`js-metrics-bridge` branch). It returns a JSON snapshot with `cpu`, `ram`,
-`temp`, `netDown`, and `netUp`, sourced from Cyanide's native
-host_statistics/getifaddrs/IOKit code. When present, the JS HUD uses that
-bridge instead of scanning for the retired StatBar label; on stock Cyanide the
-bridge is absent and CPU/RAM/NET/TEMP remain `--`.
+Cyanide's **Keep app alive in background** (Keep Alive) must remain enabled:
+without it iOS can suspend Cyanide and the JS timer cannot update the HUD window.
+If the HUD reports a lower than expected FPS, compare with the HUD disabled; the
+remaining display-link and Cyanide live-pump path is required for FPS itself.
 
 ### Status HUD parameters
 
-- `hudEnabled` — default `false`; whole overlay
-- `hudShowCpu`, `hudShowRam`, `hudShowNet`, `hudShowFps` — default `true`
-- `hudShowTemp` — default `false`
-- `hudUseNative` — default `true`; read native StatBar metrics
-- `hudHideNative` — default `true`; hide native StatBar label visually
+- `hudEnabled` — default `false`; whole FPS overlay
 - Position switches (enable one; top-left is the fallback if none is on):
   - `hudPosTopLeft`, `hudPosTopCenter`, `hudPosTopRight`
   - `hudPosMiddleLeft`, `hudPosCenter`, `hudPosMiddleRight`
@@ -111,23 +84,21 @@ bridge is absent and CPU/RAM/NET/TEMP remain `--`.
 
 Cyanide's settings UI has no dropdown row type, so position is nine independent
 switches. It is not a text field and requires no typing or dragging. If several
-switches are on, the highest row wins. Changing HUD settings or disabling it
-should be followed by a respring if the built-in StatBar needs its native label
-alpha restored.
-
+switches are on, the highest row wins. There is no native StatBar label alpha to
+restore when the HUD is disabled.
 ## Repository layout
 
 ```text
 .
-├── repotweaks.json                 generated feed; do not edit by hand
-├── source-config.json              repo name, author, raw URL base
-├── tools/
-│   └── build_source.py             scans tweaks/*.js and metadata
-├── tweaks/
-│   ├── atria-home-layout.js
-│   ├── atria-welcome-label.js
-│   └── status-hud.js
-└── .github/workflows/build-source.yml
+鈹溾攢鈹€ repotweaks.json                 generated feed; do not edit by hand
+鈹溾攢鈹€ source-config.json              repo name, author, raw URL base
+鈹溾攢鈹€ tools/
+鈹?  鈹斺攢鈹€ build_source.py             scans tweaks/*.js and metadata
+鈹溾攢鈹€ tweaks/
+鈹?  鈹溾攢鈹€ atria-home-layout.js
+鈹?  鈹溾攢鈹€ atria-welcome-label.js
+鈹?  鈹斺攢鈹€ status-hud.js
+鈹斺攢鈹€ .github/workflows/build-source.yml
 ```
 
 ## Adding a tweak
@@ -156,14 +127,14 @@ Metadata block:
 The build script also defaults some values, but fill all four main fields for a
 proper source listing:
 
-- `@repo-id` — stable, unique id
-- `@repo-name` — display name
-- `@repo-description` — short description
-- `@repo-version` — semver; bump it whenever the JS changes
-- `@repo-symbol` — optional SF Symbol name
-- `@repo-author` — optional, overrides the repo author
-- `@repo-minIOS` / `@repo-maxIOS` — optional compatibility bounds
-- `@repo-compatibilityNote` / `@repo-unsupportedMessage` — optional
+- `@repo-id` 鈥?stable, unique id
+- `@repo-name` 鈥?display name
+- `@repo-description` 鈥?short description
+- `@repo-version` 鈥?semver; bump it whenever the JS changes
+- `@repo-symbol` 鈥?optional SF Symbol name
+- `@repo-author` 鈥?optional, overrides the repo author
+- `@repo-minIOS` / `@repo-maxIOS` 鈥?optional compatibility bounds
+- `@repo-compatibilityNote` / `@repo-unsupportedMessage` 鈥?optional
 - `scriptURL` is generated from `source-config.json` and the filename
 
 The JS `@param:` lines are read separately by Cyanide QuickLoader/RepoTweaks for
@@ -180,7 +151,7 @@ the tweak's settings UI. They are not source metadata.
 4. Commit `repotweaks.json` if it changed.
 
 The workflow needs **Read and write permissions** under
-**Settings → Actions → General → Workflow permissions** (the workflow requests
+**Settings 鈫?Actions 鈫?General 鈫?Workflow permissions** (the workflow requests
 `contents: write`).
 
 ## Updating
@@ -218,9 +189,9 @@ feed does not require it.
 
 ## Credits
 
-- Atria — ren7995
-- jinsb — 34306
-- Cyanide Terminus — kolbicz
+- Atria 鈥?ren7995
+- jinsb 鈥?34306
+- Cyanide Terminus 鈥?kolbicz
 - Home-grid mechanics referenced from Cyanide's SBCustomizer implementation.
 
 Official Cyanide documentation:

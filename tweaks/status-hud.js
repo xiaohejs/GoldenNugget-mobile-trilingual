@@ -1,22 +1,15 @@
 // @repo-id xiaohejs.status-hud
 // @repo-name Cyanide Status HUD
-// @repo-description Always-on-top CPU/RAM/network/FPS HUD. CPU/RAM/network read from Cyanide's built-in StatBar; FPS measured in SpringBoard.
-// @repo-version 1.0.8
+// @repo-description Always-on-top FPS HUD. FPS measured in SpringBoard with CADisplayLink.
+// @repo-version 2.0.0
 // @repo-author @xiaohejs
 // @repo-symbol speedometer
 // @repo-minIOS 27.0
 // @repo-maxIOS 27.2.1
-// @repo-compatibilityNote One JS overlay; CPU/RAM/network require Cyanide's built-in StatBar enabled (the HUD reads its label and hides the label with alpha 0). FPS uses a SpringBoard CADisplayLink with an NSMutableArray frame counter. Position uses nine selectable switches.
+// @repo-compatibilityNote One JS overlay; FPS only. CPU/RAM/network/temperature were removed. Position uses nine selectable switches.
 // @repo-unsupportedMessage Requires Cyanide Terminus on iOS 27.0-27.2.1.
 //
-// @param: switch | hudEnabled | Show status HUD | false
-// @param: switch | hudShowCpu | Show CPU | true
-// @param: switch | hudShowRam | Show RAM | true
-// @param: switch | hudShowNet | Show network | true
-// @param: switch | hudShowFps | Show FPS | true
-// @param: switch | hudShowTemp | Show battery temperature | false
-// @param: switch | hudUseNative | Read metrics from built-in StatBar | true
-// @param: switch | hudHideNative | Hide built-in StatBar while HUD runs | true
+// @param: switch | hudEnabled | Show FPS HUD | false
 // @param: switch | hudPosTopLeft | Position: Top Left | true
 // @param: switch | hudPosTopCenter | Position: Top Center | false
 // @param: switch | hudPosTopRight | Position: Top Right | false
@@ -29,30 +22,18 @@
 // @param: color | hudTextColor | Text color | #FFFFFF
 // @param: color | hudBackground | Background color | #000000A0
 
-// Cyanide Status HUD - one JavaScript overlay.
+// Cyanide Status HUD - one JavaScript FPS-only overlay.
 //
-// Findings from beta-11:
-// - CPU, RAM, network speed and battery temperature are computed in the app-side
-//   native StatBar (host_statistics, host_statistics64, getifaddrs, IOKit).
-// - QuickLoader/RepoTweaks only expose r_msg2/r_msg2_main/r_class/r_sel/
-//   r_responds/r_nsstr and timers. There is no dlsym, raw memory or C-call API
-//   in the JS context, so those native functions cannot be called directly.
-// - The native StatBar publishes its result as a UILabel (tag 99421) inside a
-//   dedicated SpringBoard UIWindow. This HUD reads that label, parses the
-//   values, hides the native label with alpha=0 (the window stays in the
-//   window list), and renders its own compact always-on-top UIWindow with
-//   placement, colors and toggles.
-// - FPS is measured independently with a real CADisplayLink installed in
-//   SpringBoard. Its target is an NSMutableArray; each frame appends the
-//   display-link object, and the JS timer reads count once per second. This
-//   counts actual SpringBoard display-link callbacks, including 120Hz ProMotion.
+// FPS is measured with a real CADisplayLink installed in SpringBoard. Its target
+// is an NSMutableArray; each frame appends the display-link object, and the JS
+// timer reads count once per second. CPU/RAM/network/temperature fields and
+// their native StatBar scanning were removed in 2.0.0.
 //
 // No SpringBoard tweak, hook, layout, icon or widget mutation is performed.
 
 (() => {
   const TAG = "[StatusHUD]";
   const HUD_TAG = 0x4855;
-  const NATIVE_STATBAR_LABEL_TAG = 99421;
   const HUD_META_PREFIX = "xiaohejs.hud.v1";
 
   const toInt = value => {
@@ -73,11 +54,6 @@
 
   function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
-  }
-
-  function readNumber(value, fallback) {
-    const n = Number(value);
-    return Number.isFinite(n) ? n : fallback;
   }
 
   function setKVC(obj, key, value) {
@@ -146,16 +122,6 @@
   }
 
   const enabled = typeof hudEnabled !== "undefined" && !!hudEnabled;
-  const showCpu = typeof hudShowCpu === "undefined" ? true : !!hudShowCpu;
-  const showRam = typeof hudShowRam === "undefined" ? true : !!hudShowRam;
-  const showNet = typeof hudShowNet === "undefined" ? true : !!hudShowNet;
-  const showFps = typeof hudShowFps === "undefined" ? true : !!hudShowFps;
-  const showTemp = typeof hudShowTemp === "undefined" ? false : !!hudShowTemp;
-  const useNative = typeof hudUseNative === "undefined"
-    ? true : !!hudUseNative;
-  const hideNative = typeof hudHideNative === "undefined"
-    ? true : !!hudHideNative;
-  let hudBridgeAvailable = typeof r_hud_metrics_json === "function";
   const positionSwitches = [
     typeof hudPosTopLeft === "undefined" ? true : !!hudPosTopLeft,
     typeof hudPosTopCenter === "undefined" ? false : !!hudPosTopCenter,
@@ -250,10 +216,6 @@
     return toInt(msgMain(win, "tag"));
   }
 
-  function setViewAlpha(view, alpha) {
-    if (!isNil(view)) setKVC(view, "alpha", number(alpha));
-  }
-
   function parseMeta(win) {
     if (!responds(win, "accessibilityIdentifier")) return null;
     const rawObj = msgMain(win, "accessibilityIdentifier");
@@ -262,31 +224,6 @@
     const parts = raw.split("|");
     if (parts.length < 3 || parts[0] !== HUD_META_PREFIX) return null;
     return { link: toInt(parts[1]), set: toInt(parts[2]) };
-  }
-
-  function findNativeStatBar() {
-    const wins = collectWindows();
-    let hiddenCandidate = null;
-    for (let i = 0; i < wins.length; i++) {
-      const win = wins[i];
-      if (getTag(win) === HUD_TAG) continue;
-      if (!responds(win, "viewWithTag:")) continue;
-      const label = msgMain(win, "viewWithTag:", NATIVE_STATBAR_LABEL_TAG);
-      if (isNil(label)) continue;
-      let hidden = 0;
-      if (responds(win, "isHidden")) {
-        hidden = toInt(msgMain(win, "isHidden")) ? 1 : 0;
-      }
-      const info = { window: win, label: label, hidden: hidden };
-      if (!hidden) return info;
-      if (!hiddenCandidate) hiddenCandidate = info;
-    }
-    return hiddenCandidate;
-  }
-
-  function restoreNativeAlpha() {
-    const info = findNativeStatBar();
-    if (info && !info.hidden) setViewAlpha(info.label, 1);
   }
 
   function cleanupOldHud() {
@@ -307,7 +244,6 @@
       msgMain(win, "setTag:", 0);
       setRemoteString(win, "setAccessibilityIdentifier:", "");
     }
-    restoreNativeAlpha();
   }
 
   cleanupOldHud();
@@ -467,215 +403,44 @@
   let fpsLink = 0;
   let fpsSet = 0;
   let lastFpsTime = Date.now();
-  if (showFps) {
-    const frameArrayClass = r_class("NSMutableArray");
-    const displayLinkClass = r_class("CADisplayLink");
-    const runLoopClass = r_class("NSRunLoop");
-    if (!isNil(frameArrayClass) && !isNil(displayLinkClass)) {
-      const setAlloc = msgMain(frameArrayClass, "alloc");
-      fpsSet = msgMain(setAlloc, "init");
-      if (!isNil(fpsSet)) {
-        fpsLink = msgMain(displayLinkClass,
-          "displayLinkWithTarget:selector:",
-          fpsSet, r_sel("addObject:"));
-        if (!isNil(fpsLink)) {
-          // Keep the display link alive independently of the run loop's
-          // internal retention; the meta identifier lets a reload invalidate it.
-          msgMain(fpsLink, "retain");
-          if (responds(fpsLink, "setPreferredFramesPerSecond:")) {
-            msgMain(fpsLink, "setPreferredFramesPerSecond:", 120);
-          }
-          if (!isNil(runLoopClass)) {
-            const mainRunLoop = msgMain(runLoopClass, "mainRunLoop");
-            if (!isNil(mainRunLoop)) {
-              msgMain(fpsLink, "addToRunLoop:forMode:",
-                mainRunLoop, r_nsstr("kCFRunLoopCommonModes"));
-            }
-          }
-          lastFpsTime = Date.now();
+  const frameArrayClass = r_class("NSMutableArray");
+  const displayLinkClass = r_class("CADisplayLink");
+  const runLoopClass = r_class("NSRunLoop");
+  if (!isNil(frameArrayClass) && !isNil(displayLinkClass)) {
+    const setAlloc = msgMain(frameArrayClass, "alloc");
+    fpsSet = msgMain(setAlloc, "init");
+    if (!isNil(fpsSet)) {
+      fpsLink = msgMain(displayLinkClass,
+        "displayLinkWithTarget:selector:",
+        fpsSet, r_sel("addObject:"));
+      if (!isNil(fpsLink)) {
+        // Keep the display link alive independently of the run loop's
+        // internal retention; the meta identifier lets a reload invalidate it.
+        msgMain(fpsLink, "retain");
+        if (responds(fpsLink, "setPreferredFramesPerSecond:")) {
+          msgMain(fpsLink, "setPreferredFramesPerSecond:", 120);
         }
+        if (!isNil(runLoopClass)) {
+          const mainRunLoop = msgMain(runLoopClass, "mainRunLoop");
+          if (!isNil(mainRunLoop)) {
+            msgMain(fpsLink, "addToRunLoop:forMode:",
+              mainRunLoop, r_nsstr("kCFRunLoopCommonModes"));
+          }
+        }
+        lastFpsTime = Date.now();
       }
     }
-    if (isNil(fpsLink)) {
-      log(TAG + " CADisplayLink setup failed; FPS will show --");
-    }
+  }
+  if (isNil(fpsLink)) {
+    log(TAG + " CADisplayLink setup failed; FPS will show --");
   }
 
   const meta = HUD_META_PREFIX + "|" + toInt(fpsLink) + "|" + toInt(fpsSet);
   setRemoteString(hudWindow, "setAccessibilityIdentifier:", meta);
   msgMain(hudWindow, "setHidden:", 0);
 
-  let metrics = { cpu: "", ram: "", net: "", temp: "" };
-  let lastNativeHash = 0;
   let fps = null;
   let lastLabelText = "";
-
-  function emptyMetrics() {
-    return { cpu: "", ram: "", net: "", temp: "" };
-  }
-
-  function parseNativeStatBarText(text) {
-    const out = emptyMetrics();
-    const normalized = String(text || "").replace(/\u2007/g, " ");
-    const segments = normalized.split("|");
-    for (let i = 0; i < segments.length; i++) {
-      const segment = segments[i].replace(/\s+/g, " ").trim();
-      if (!segment) continue;
-      if (/[°][CF]/i.test(segment)) {
-        out.temp = segment;
-      } else if (/[↓↑]/.test(segment)) {
-        out.net = segment;
-      } else if (/%/.test(segment)) {
-        out.cpu = segment.replace(/\s*CPU\s*$/i, "").trim();
-      } else if (/\d\s*(?:GB|MB)/i.test(segment)) {
-        out.ram = segment.replace(/\s*RAM\s*$/i, "").trim();
-      }
-    }
-    return out;
-  }
-
-  function formatBridgeNet(kb) {
-    if (!isFinite(kb) || kb < 0) kb = 0;
-    if (kb < 1024) return String(Math.round(kb)) + "KB";
-    return String(Math.round(kb / 1024)) + "MB";
-  }
-
-  function readBridgeMetrics() {
-    if (!hudBridgeAvailable) return false;
-    if (!useNative) {
-      metrics = emptyMetrics();
-      return true;
-    }
-    let snapshot;
-    try {
-      snapshot = r_hud_metrics_json();
-    } catch (e) {
-      hudBridgeAvailable = false;
-      log(TAG + " native metrics bridge failed: " + String(e));
-      return false;
-    }
-    let raw = {};
-    try {
-      raw = JSON.parse(String(snapshot || "{}")) || {};
-    } catch (e) {
-      hudBridgeAvailable = false;
-      log(TAG + " native metrics bridge returned invalid JSON");
-      return false;
-    }
-    const cpu = Number(raw.cpu);
-    const ram = Number(raw.ram);
-    const temp = Number(raw.temp);
-    const netDown = Number(raw.netDown);
-    const netUp = Number(raw.netUp);
-    metrics = emptyMetrics();
-    if (isFinite(cpu) && cpu >= 0) {
-      metrics.cpu = String(Math.round(cpu)) + "%";
-    }
-    if (isFinite(ram) && ram > 0) {
-      metrics.ram = ram < 1
-        ? (ram * 1024).toFixed(2) + "MB"
-        : ram.toFixed(2) + "GB";
-    }
-    if (isFinite(netDown) || isFinite(netUp)) {
-      metrics.net = "\u2193" + formatBridgeNet(netDown) +
-        " \u2191" + formatBridgeNet(netUp);
-    }
-    if (isFinite(temp) && temp > 0) {
-      metrics.temp = temp.toFixed(2) + "\u00B0C";
-    }
-    return true;
-  }
-
-  function readNativeMetrics() {
-    if (!useNative) {
-      metrics = emptyMetrics();
-      lastNativeHash = 0;
-      return;
-    }
-    const info = findNativeStatBar();
-    if (!info || info.hidden) {
-      metrics = emptyMetrics();
-      lastNativeHash = 0;
-      return;
-    }
-    if (hideNative) setViewAlpha(info.label, 0);
-    if (!responds(info.label, "text")) {
-      metrics = emptyMetrics();
-      lastNativeHash = 0;
-      return;
-    }
-    const rawText = msgMain(info.label, "text");
-    if (isNil(rawText) || !responds(rawText, "hash")) {
-      metrics = emptyMetrics();
-      lastNativeHash = 0;
-      return;
-    }
-    const textObj = msg(rawText, "retain");
-    if (isNil(textObj)) {
-      metrics = emptyMetrics();
-      lastNativeHash = 0;
-      return;
-    }
-    const hash = toInt(msg(textObj, "hash"));
-    if (hash === lastNativeHash) {
-      msg(textObj, "release");
-      return;
-    }
-    const text = readRemoteString(textObj, 220);
-    msg(textObj, "release");
-    lastNativeHash = hash;
-    metrics = parseNativeStatBarText(text);
-  }
-
-  let fpsPumpWarned = false;
-
-  // RepoTweaks timers live in Cyanide and do not keep SpringBoard's main run
-  // loop pumping. A CADisplayLink installed remotely therefore never fires.
-  // Pump SpringBoard's main run loop for one second before reading the frame
-  // counter. This is the JS equivalent of Cyanide's native live-loop pump.
-  function pumpMainRunLoopForFPS() {
-    if (isNil(fpsLink)) return false;
-    if (responds(fpsLink, "setPaused:")) {
-      msgMain(fpsLink, "setPaused:", 0);
-    }
-    const dateClass = r_class("NSDate");
-    const componentsClass = r_class("NSDateComponents");
-    const calendarClass = r_class("NSCalendar");
-    const runLoopClass = r_class("NSRunLoop");
-    if (isNil(dateClass) || isNil(componentsClass) ||
-        isNil(calendarClass) || isNil(runLoopClass)) {
-      if (!fpsPumpWarned) {
-        fpsPumpWarned = true;
-        log(TAG + " FPS pump unavailable: required Foundation classes missing");
-      }
-      return false;
-    }
-    const now = msgMain(dateClass, "date");
-    const componentsAlloc = msgMain(componentsClass, "alloc");
-    const components = isNil(componentsAlloc)
-      ? 0 : msgMain(componentsAlloc, "init");
-    const calendar = msgMain(calendarClass, "currentCalendar");
-    const runLoop = msgMain(runLoopClass, "mainRunLoop");
-    let future = 0;
-    if (!isNil(now) && !isNil(components) && !isNil(calendar)) {
-      msgMain(components, "setSecond:", 1);
-      future = msgMain(calendar, "dateByAddingComponents:toDate:options:",
-        components, now, 0);
-    }
-    if (!isNil(components)) msgMain(components, "release");
-    if (isNil(future) || isNil(runLoop) ||
-        !responds(runLoop, "runUntilDate:")) {
-      if (!fpsPumpWarned) {
-        fpsPumpWarned = true;
-        log(TAG + " FPS pump unavailable: could not build date/run loop");
-      }
-      return false;
-    }
-    // Blocks this JS tick for about one second while SpringBoard runs its
-    // main loop, letting the CADisplayLink callbacks arrive.
-    msgMain(runLoop, "runUntilDate:", future);
-    return true;
-  }
 
   function readFps() {
     if (isNil(fpsLink) || isNil(fpsSet) ||
@@ -696,16 +461,7 @@
   }
 
   function buildLabelText() {
-    const parts = [];
-    if (showFps) {
-      parts.push("FPS " + (fps === null ? "--" : String(Math.round(fps))));
-    }
-    if (showCpu) parts.push("CPU " + (metrics.cpu || "--"));
-    if (showRam) parts.push("RAM " + (metrics.ram || "--"));
-    if (showNet) parts.push("NET " + (metrics.net || "--"));
-    if (showTemp) parts.push("TEMP " + (metrics.temp || "--"));
-    if (!parts.length) return " ";
-    return " " + parts.join("  ") + " ";
+    return " FPS " + (fps === null ? "--" : String(Math.round(fps))) + " ";
   }
 
   function updateLabelText() {
@@ -715,33 +471,14 @@
     setRemoteString(label, "setText:", text);
   }
 
-  if (hudBridgeAvailable) {
-    readBridgeMetrics();
-    log(TAG + " native metrics bridge detected (CPU/RAM/NET/TEMP)");
-  } else {
-    readNativeMetrics();
-    const nativeInfo = findNativeStatBar();
-    log(TAG + " native StatBar " +
-      (nativeInfo && !nativeInfo.hidden ? "detected" :
-        "not found; CPU/RAM/NET will show --"));
-  }
   updateLabelText();
 
-  let tick = 0;
   setInterval(() => {
-    tick++;
-    if (showFps) pumpMainRunLoopForFPS();
     readFps();
-    if (hudBridgeAvailable) {
-      readBridgeMetrics();
-    } else if ((tick % 2) === 0) {
-      readNativeMetrics();
-    }
     updateLabelText();
   }, 1000);
 
   log(TAG + " active; placement=" + placement +
-    " native=" + useNative + " hideNative=" + hideNative +
     " fpsLink=" + (isNil(fpsLink) ? 0 : 1) +
-    " fpsPump=NSRunLoop timer=1000ms");
+    " timer=1000ms");
 })();
