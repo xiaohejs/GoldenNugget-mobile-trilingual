@@ -32,6 +32,11 @@ In Cyanide: **Sources 鈫?add source 鈫?paste URL 鈫?refresh**.
   - CPU/RAM/network/temperature and their native StatBar scanning were removed
   - Keep Alive must stay enabled for the Cyanide app's JS timer to keep running
   - No layout, icon, widget or provider changes
+- **Air Snow** (`xiaohejs.air-snow`) 1.0.0
+  - JS port of the Air Snow falling `@xiaohejs` / snowflake overlay; off by default
+  - 4-8 columns, 4-10 instances per column, fall and spin sliders
+  - Text/snowflake switch; no JS timer after setup
+  - Uses `CAEmitterLayer` in a dedicated SpringBoard overlay window
 
 The earlier layout-mutating builds were withdrawn after reports of lock-screen
 lag/freezing and incorrect placement. If an old override is installed, refresh
@@ -94,6 +99,34 @@ Cyanide's settings UI has no dropdown row type, so position is nine independent
 switches. It is not a text field and requires no typing or dragging. If several
 switches are on, the highest row wins. There is no native StatBar label alpha to
 restore when the HUD is disabled.
+
+## Air Snow JS source
+
+Air Snow is a JS port of the native Air Snow effect. A dedicated transparent
+`UIWindow` is installed in SpringBoard and contains one `CAEmitterLayer` per
+column. The layers' emitter cells use the same two images as the native build:
+
+- `@xiaohejs` white text card with dark shadow, 63x15pt at 3x
+- white snowflake, 24x24pt at 3x
+
+The emitter columns are positioned with a hidden stack view at the top of the
+screen. The JS only sets up the layers; **there is no timer and no per-frame JS
+call** after setup. Core Animation keeps falling and spinning the particles.
+Disabling the tweak hides the overlay and removes its root view; a SpringBoard
+restart or respring also removes it.
+
+### Air Snow parameters
+
+- `snowEnabled` — default `false`
+- `snowUseText` — default `true`; `false` uses the snowflake image
+- `snowColumns` — default `8`; range `4-8`
+- `snowInstances` — default `8`; range `4-10` particles per column
+- `snowFallDuration` — default `16` seconds; range `8-30`
+- `snowSpinDuration` — default `32` seconds; range `8-60`
+
+The `@xiaohejs` text is white with a dark shadow, like the native Air Snow
+branch. On a white background the dark shadow remains visible.
+
 ## Repository layout
 
 ```text
@@ -103,6 +136,7 @@ restore when the HUD is disabled.
 鈹溾攢鈹€ tools/
 鈹?  鈹斺攢鈹€ build_source.py             scans tweaks/*.js and metadata
 鈹溾攢鈹€ tweaks/
+鈹?  鈹溾攢鈹€ air-snow.js
 鈹?  鈹溾攢鈹€ atria-home-layout.js
 鈹?  鈹溾攢鈹€ atria-welcome-label.js
 鈹?  鈹斺攢鈹€ status-hud.js

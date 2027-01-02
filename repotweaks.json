@@ -3,6 +3,19 @@
   "author": "xiaohejs",
   "tweaks": [
     {
+      "id": "xiaohejs.air-snow",
+      "name": "Air Snow",
+      "description": "Falling text or snowflake overlay, JS port of Air Snow.",
+      "version": "1.0.0",
+      "author": "@xiaohejs",
+      "symbol": "snowflake",
+      "minIOS": "27.0",
+      "maxIOS": "27.2.1",
+      "compatibilityNote": "Pure JS setup of CAEmitterLayer in SpringBoard; no JS timer after setup.",
+      "unsupportedMessage": "Requires Cyanide Terminus on iOS 27.0-27.2.1.",
+      "scriptURL": "https://raw.githubusercontent.com/xiaohejs/GoldenNugget-mobile-trilingual/refs/heads/cyanide-repotweaks/tweaks/air-snow.js"
+    },
+    {
       "id": "xiaohejs.atria-home-layout",
       "name": "Atria Home Screen Layout",
       "description": "Atria-style Home Screen grid and icon labels for Cyanide Terminus. Off by default.",
